@@ -43,14 +43,14 @@ function Footer() {
           <h4>Obrador &amp; Horarios</h4>
           <p>Lun – Dom: 9:00 a.m. – 9:30 p.m.</p>
           <p>Despachos promedio: 35 min</p>
-          <p>Calle 72 # 10-24 • Zona Norte</p>
+          <p>Av. 16 de Julio # 1490 (El Prado) • La Paz</p>
           <p>pedidos@pinguicomidas.com</p>
         </div>
       </div>
 
       <div className="footer-bottom">
         <span>© {new Date().getFullYear()} Pingüi Comidas. Todos los derechos reservados.</span>
-        <span>Envío gratis en pedidos desde BS.25.00</span>
+        <span>Envío gratis en pedidos desde Bs. 25.000</span>
       </div>
     </footer>
   );

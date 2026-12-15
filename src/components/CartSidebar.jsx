@@ -196,7 +196,7 @@ function CartSidebar({ mobileOpen, onCloseMobile }) {
               <span>Domicilio</span>
               <span>
                 {items.length === 0
-                  ? '$0'
+                  ? 'Bs. 0'
                   : deliveryFee === 0
                     ? 'GRATIS'
                     : formatCOP(deliveryFee)}

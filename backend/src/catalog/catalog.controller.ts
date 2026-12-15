@@ -10,6 +10,7 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
+import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard, RolesGuard } from '../auth/guards';
 import { Roles } from '../auth/roles.decorator';
 import { CatalogService } from './catalog.service';
@@ -19,15 +20,18 @@ import {
   ValidateCouponDto,
 } from './dto/catalog.dto';
 
+@ApiTags('Catálogo y Cupones')
 @Controller('catalog')
 export class CatalogController {
   constructor(private readonly catalogService: CatalogService) {}
 
+  @ApiOperation({ summary: 'Resumen general del catálogo, sabores y cupones' })
   @Get()
   getOverview() {
     return this.catalogService.getStorefrontOverview();
   }
 
+  @ApiOperation({ summary: 'Listar productos filtrados por categoría o búsqueda' })
   @Get('products')
   getProducts(
     @Query('category') category?: string,
@@ -41,11 +45,14 @@ export class CatalogController {
     });
   }
 
+  @ApiOperation({ summary: 'Obtener detalle de un producto por ID' })
   @Get('products/:id')
   getProduct(@Param('id', ParseIntPipe) id: number) {
     return this.catalogService.getProductById(id);
   }
 
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Crear producto en el catálogo (ADMIN)' })
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles('ADMIN')
   @Post('products')
@@ -53,6 +60,8 @@ export class CatalogController {
     return this.catalogService.createProduct(dto);
   }
 
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Actualizar producto o restaurar estado activo (ADMIN)' })
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles('ADMIN')
   @Patch('products/:id')
@@ -63,6 +72,8 @@ export class CatalogController {
     return this.catalogService.updateProduct(id, dto);
   }
 
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Eliminación lógica de producto (active = 0) (ADMIN)' })
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles('ADMIN')
   @Delete('products/:id')

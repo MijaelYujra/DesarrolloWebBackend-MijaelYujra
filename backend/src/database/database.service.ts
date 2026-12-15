@@ -57,6 +57,8 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
         phone TEXT NOT NULL DEFAULT '',
         defaultAddress TEXT NOT NULL DEFAULT '',
         role TEXT NOT NULL DEFAULT 'CUSTOMER' CHECK (role IN ('CUSTOMER', 'ADMIN')),
+        failedLoginAttempts INTEGER NOT NULL DEFAULT 0,
+        lockedUntil TEXT NULL,
         createdAt TEXT NOT NULL DEFAULT (datetime('now'))
       );
 
@@ -106,7 +108,7 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
         customerEmail TEXT NOT NULL,
         customerPhone TEXT NOT NULL,
         deliveryAddress TEXT NOT NULL,
-        paymentMethod TEXT NOT NULL CHECK (paymentMethod IN ('EFECTIVO', 'NEQUI', 'TARJETA')),
+        paymentMethod TEXT NOT NULL CHECK (paymentMethod IN ('EFECTIVO', 'QR', 'TARJETA')),
         notes TEXT NOT NULL DEFAULT '',
         couponCode TEXT NULL,
         subtotal INTEGER NOT NULL,
@@ -140,7 +142,46 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
         verifiedPurchase INTEGER NOT NULL DEFAULT 0,
         createdAt TEXT NOT NULL DEFAULT (datetime('now'))
       );
+
+      CREATE TABLE IF NOT EXISTS captchas (
+        id TEXT PRIMARY KEY,
+        answer TEXT NOT NULL,
+        expiresAt INTEGER NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS password_resets (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        userId INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        code TEXT NOT NULL,
+        expiresAt INTEGER NOT NULL,
+        used INTEGER NOT NULL DEFAULT 0,
+        createdAt TEXT NOT NULL DEFAULT (datetime('now'))
+      );
+
+      CREATE TABLE IF NOT EXISTS access_logs (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        userId INTEGER NULL REFERENCES users(id) ON DELETE SET NULL,
+        userEmail TEXT NOT NULL,
+        userName TEXT NOT NULL,
+        ip TEXT NOT NULL,
+        event TEXT NOT NULL CHECK (event IN ('INGRESO', 'SALIDA', 'INTENTO_FALLIDO', 'BLOQUEO')),
+        browser TEXT NOT NULL,
+        userAgent TEXT NOT NULL DEFAULT '',
+        createdAt TEXT NOT NULL DEFAULT (datetime('now'))
+      );
     `);
+
+    const userCols = this.db
+      .prepare('PRAGMA table_info(users)')
+      .all() as Array<{ name: string }>;
+    if (!userCols.some((col) => col.name === 'failedLoginAttempts')) {
+      this.db.exec(
+        `ALTER TABLE users ADD COLUMN failedLoginAttempts INTEGER NOT NULL DEFAULT 0`,
+      );
+    }
+    if (!userCols.some((col) => col.name === 'lockedUntil')) {
+      this.db.exec(`ALTER TABLE users ADD COLUMN lockedUntil TEXT NULL`);
+    }
 
     const productCols = this.db
       .prepare('PRAGMA table_info(products)')
@@ -149,6 +190,49 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
       this.db.exec(
         `ALTER TABLE products ADD COLUMN imageUrl TEXT NOT NULL DEFAULT ''`,
       );
+    }
+
+    const ordersSchema = this.db
+      .prepare(
+        `SELECT sql FROM sqlite_master WHERE type='table' AND name='orders'`,
+      )
+      .get() as { sql?: string } | undefined;
+    if (ordersSchema?.sql && ordersSchema.sql.includes("'NEQUI'")) {
+      this.db.exec(`
+        PRAGMA foreign_keys = OFF;
+        BEGIN;
+        CREATE TABLE orders_new (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          orderCode TEXT NOT NULL UNIQUE,
+          userId INTEGER NULL REFERENCES users(id) ON DELETE SET NULL,
+          customerName TEXT NOT NULL,
+          customerEmail TEXT NOT NULL,
+          customerPhone TEXT NOT NULL,
+          deliveryAddress TEXT NOT NULL,
+          paymentMethod TEXT NOT NULL CHECK (paymentMethod IN ('EFECTIVO', 'QR', 'TARJETA')),
+          notes TEXT NOT NULL DEFAULT '',
+          couponCode TEXT NULL,
+          subtotal INTEGER NOT NULL,
+          discountAmount INTEGER NOT NULL DEFAULT 0,
+          deliveryFee INTEGER NOT NULL DEFAULT 0,
+          total INTEGER NOT NULL,
+          status TEXT NOT NULL DEFAULT 'RECIBIDO' CHECK (status IN ('RECIBIDO', 'EN_PREPARACION', 'EN_CAMINO', 'ENTREGADO', 'CANCELADO')),
+          estimatedMinutes INTEGER NOT NULL DEFAULT 35,
+          createdAt TEXT NOT NULL DEFAULT (datetime('now')),
+          updatedAt TEXT NOT NULL DEFAULT (datetime('now'))
+        );
+        INSERT INTO orders_new SELECT
+          id, orderCode, userId, customerName, customerEmail, customerPhone,
+          deliveryAddress,
+          CASE WHEN paymentMethod = 'NEQUI' THEN 'QR' ELSE paymentMethod END,
+          notes, couponCode, subtotal, discountAmount, deliveryFee, total,
+          status, estimatedMinutes, createdAt, updatedAt
+        FROM orders;
+        DROP TABLE orders;
+        ALTER TABLE orders_new RENAME TO orders;
+        COMMIT;
+        PRAGMA foreign_keys = ON;
+      `);
     }
   }
 
@@ -166,16 +250,16 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
         'Camila Mendoza',
         'cliente@pinguicomidas.com',
         bcrypt.hashSync('Pingui123!', 10),
-        '+57 310 458 9210',
-        'Cra 15 # 85-40, Apto 402',
+        '+591 71234567',
+        'Av. 6 de Agosto # 2450, Sopocachi',
         'CUSTOMER',
       );
       insertUser.run(
         'Chef Mijael (Admin)',
         'admin@pinguicomidas.com',
         bcrypt.hashSync('AdminPingui123!', 10),
-        '+57 300 912 4400',
-        'Obrador Central Pingüi, Calle 72 # 10-24',
+        '+591 76543210',
+        'Obrador Central Pingüi, Av. 16 de Julio # 1490, La Paz',
         'ADMIN',
       );
     }
@@ -337,11 +421,11 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
         VALUES (?, ?, ?, ?, ?, ?)
       `);
       const initialFlavors: Array<[string, string, string, string, string, number]> = [
-        ['salados', 'Salados', 'Clásicos intensos e irresistibles', 'Queso y cebolla', 'Cebolla caramelizada lentamente con queso costeño y mozzarella fundido.', 4800],
+        ['salados', 'Salados', 'Clásicos intensos e irresistibles', 'Queso y cebolla', 'Cebolla caramelizada lentamente con queso criollo y mozzarella fundido.', 4800],
         ['salados', 'Salados', 'Clásicos intensos e irresistibles', 'Pollo crujiente', 'Pechuga desmechada en especias de la casa con cobertura panko dorada.', 5200],
         ['salados', 'Salados', 'Clásicos intensos e irresistibles', 'Jamón artesanal', 'Jamón ahumado en finas láminas con toque de mostaza antigua y queso.', 5000],
         ['salados', 'Salados', 'Clásicos intensos e irresistibles', 'Ajo y perejil', 'Mantequilla clarificada de ajo rostizado y perejil fresco picado.', 4600],
-        ['dulces', 'Dulces', 'Endulzan cada momento', 'Dulce de leche', 'Relleno generoso de arequipe artesanal cocido a fuego lento.', 4800],
+        ['dulces', 'Dulces', 'Endulzan cada momento', 'Dulce de leche', 'Relleno generoso de dulce de leche artesanal cocido a fuego lento.', 4800],
         ['dulces', 'Dulces', 'Endulzan cada momento', 'Chocolate', 'Ganache cremoso de cacao al 60% con centro fluido.', 5200],
         ['dulces', 'Dulces', 'Endulzan cada momento', 'Frutos rojos', 'Compota natural de mora, fresa y arándanos con queso crema.', 5400],
         ['dulces', 'Dulces', 'Endulzan cada momento', 'Vainilla con canela', 'Crema pastelera de vainilla natural espolvoreada con canela.', 4700],
@@ -364,9 +448,9 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
         INSERT INTO coupons (code, discountPercent, minSubtotal, description)
         VALUES (?, ?, ?, ?)
       `);
-      insertCoupon.run('PINGUI10', 10, 15000, '10% de descuento en pedidos desde Bs.15.00');
-      insertCoupon.run('BIENVENIDO15', 15, 20000, '15% de descuento de bienvenida desde Bs.20.00');
-      insertCoupon.run('FAMILIA20', 20, 30000, '20% de descuento en combos y cajas desde Bs.30.00');
+      insertCoupon.run('PINGUI10', 10, 15000, '10% de descuento en pedidos desde Bs. 15.000');
+      insertCoupon.run('BIENVENIDO15', 15, 20000, '15% de descuento de bienvenida desde Bs. 20.000');
+      insertCoupon.run('FAMILIA20', 20, 30000, '20% de descuento en combos y cajas desde Bs. 30.000');
     }
 
     const reviewCount = this.db
@@ -426,9 +510,9 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
         1,
         'Camila Mendoza',
         'cliente@pinguicomidas.com',
-        '+57 310 458 9210',
-        'Cra 15 # 85-40, Apto 402',
-        'NEQUI',
+        '+591 71234567',
+        'Av. 6 de Agosto # 2450, Sopocachi',
+        'QR',
         'Por favor incluir servilletas extra.',
         'PINGUI10',
         33500,
@@ -446,5 +530,16 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
       insertOrderItem.run(orderId, 2, 'Box Pingüi', 24000, 1, JSON.stringify(['Pollo crujiente', 'Dulce de leche']), 24000);
       insertOrderItem.run(orderId, 1, 'Bocadillo Crunch', 9500, 1, JSON.stringify(['Queso y cebolla']), 9500);
     }
+
+    // Migrar datos semilla previos a formato boliviano (Bs. / +591 / direcciones de La Paz)
+    this.db.prepare(`UPDATE users SET phone = '+591 71234567', defaultAddress = 'Av. 6 de Agosto # 2450, Sopocachi' WHERE email = 'cliente@pinguicomidas.com' AND (phone LIKE '+57%' OR defaultAddress LIKE '%Cra 15%')`).run();
+    this.db.prepare(`UPDATE users SET phone = '+591 76543210', defaultAddress = 'Obrador Central Pingüi, Av. 16 de Julio # 1490, La Paz' WHERE email = 'admin@pinguicomidas.com' AND (phone LIKE '+57%' OR phone LIKE '%300 912%' OR defaultAddress LIKE '%Calle 72%')`).run();
+    this.db.prepare(`UPDATE orders SET customerPhone = '+591 71234567', deliveryAddress = 'Av. 6 de Agosto # 2450, Sopocachi' WHERE orderCode = 'PNG-2026-0001' AND (customerPhone LIKE '+57%' OR deliveryAddress LIKE '%Cra 15%')`).run();
+    this.db.prepare(`UPDATE orders SET customerPhone = '+591 76543210', deliveryAddress = 'Obrador Central Pingüi, Av. 16 de Julio # 1490, La Paz' WHERE deliveryAddress LIKE '%Calle 72%'`).run();
+    this.db.prepare(`UPDATE flavors SET description = 'Cebolla caramelizada lentamente con queso criollo y mozzarella fundido.' WHERE name = 'Queso y cebolla' AND description LIKE '%costeño%'`).run();
+    this.db.prepare(`UPDATE flavors SET description = 'Relleno generoso de dulce de leche artesanal cocido a fuego lento.' WHERE name = 'Dulce de leche' AND description LIKE '%arequipe%'`).run();
+    this.db.prepare(`UPDATE coupons SET description = '10% de descuento en pedidos desde Bs. 15.000' WHERE code = 'PINGUI10'`).run();
+    this.db.prepare(`UPDATE coupons SET description = '15% de descuento de bienvenida desde Bs. 20.000' WHERE code = 'BIENVENIDO15'`).run();
+    this.db.prepare(`UPDATE coupons SET description = '20% de descuento en combos y cajas desde Bs. 30.000' WHERE code = 'FAMILIA20'`).run();
   }
 }

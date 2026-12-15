@@ -280,7 +280,7 @@ export class CatalogService {
 
     if (dto.subtotal < coupon.minSubtotal) {
       throw new BadRequestException(
-        `Este cupón requiere un pedido mínimo de $${coupon.minSubtotal.toLocaleString('es-CO')}`,
+        `Este cupón requiere un pedido mínimo de Bs. ${coupon.minSubtotal.toLocaleString('es-BO')}`,
       );
     }
 

@@ -20,7 +20,7 @@ export type OrderStatus =
   | 'ENTREGADO'
   | 'CANCELADO';
 
-export type PaymentMethod = 'EFECTIVO' | 'NEQUI' | 'TARJETA';
+export type PaymentMethod = 'EFECTIVO' | 'QR' | 'TARJETA';
 
 export class CreateOrderItemDto {
   @IsOptional()
@@ -60,7 +60,7 @@ export class CreateOrderDto {
   @MinLength(5, { message: 'Ingresa la dirección de entrega completa' })
   deliveryAddress!: string;
 
-  @IsIn(['EFECTIVO', 'NEQUI', 'TARJETA'])
+  @IsIn(['EFECTIVO', 'QR', 'TARJETA'])
   paymentMethod!: PaymentMethod;
 
   @IsOptional()

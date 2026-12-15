@@ -19,7 +19,41 @@
     justify-content: space-between;
     align-items: flex-end;
     gap: 1rem;
+    flex-wrap: wrap;
     margin-bottom: 2rem;
+}
+
+.admin-header-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.65rem;
+    align-items: center;
+}
+
+.btn-pdf-report,
+.btn-swagger-link {
+    border: none;
+    border-radius: 12px;
+    padding: 0.7rem 1.1rem;
+    font-family: var(--font-secondary);
+    font-weight: 700;
+    font-size: 0.88rem;
+    cursor: pointer;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+}
+
+.btn-pdf-report {
+    background: linear-gradient(135deg, var(--secondary-color), #ff8d4d);
+    color: var(--text-white);
+    box-shadow: 0 10px 22px rgba(253, 101, 30, 0.25);
+}
+
+.btn-swagger-link {
+    background: var(--primary-color);
+    color: var(--text-white);
 }
 
 .admin-header h1 {
@@ -74,6 +108,7 @@
 
 .admin-tabs {
     display: flex;
+    flex-wrap: wrap;
     gap: 0.5rem;
     margin-bottom: 1.5rem;
 }
@@ -335,7 +370,207 @@
     color: #b42318;
 }
 
+.admin-prod-row--inactive {
+    opacity: 0.68;
+    border-style: dashed;
+}
+
+.soft-deleted-tag {
+    color: #b42318;
+    font-size: 0.78rem;
+    font-style: normal;
+}
+
+.charts-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.25rem;
+}
+
+.chart-card,
+.logs-card {
+    background: var(--box-color);
+    border: 1px solid var(--border-color);
+    border-radius: 22px;
+    padding: 1.5rem;
+    box-shadow: 0 12px 28px rgba(14, 42, 71, 0.05);
+}
+
+.chart-card--wide {
+    grid-column: 1 / -1;
+}
+
+.chart-head {
+    margin-bottom: 1rem;
+}
+
+.chart-head h3,
+.logs-head h2 {
+    font-family: var(--font-primary);
+    color: var(--primary-color);
+    font-size: 1.45rem;
+}
+
+.chart-head small,
+.logs-head p {
+    color: var(--text-secondary);
+    font-size: 0.86rem;
+}
+
+.chart-svg {
+    width: 100%;
+    height: auto;
+}
+
+.chart-empty {
+    color: var(--text-tertiary);
+    padding: 1rem 0;
+}
+
+.donut-layout {
+    display: flex;
+    align-items: center;
+    gap: 1.5rem;
+    flex-wrap: wrap;
+}
+
+.donut-svg {
+    width: 150px;
+    height: 150px;
+    flex-shrink: 0;
+}
+
+.donut-legend {
+    list-style: none;
+    flex: 1;
+    display: grid;
+    gap: 0.55rem;
+}
+
+.donut-legend li {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    font-size: 0.88rem;
+}
+
+.legend-dot {
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    flex-shrink: 0;
+}
+
+.legend-label {
+    flex: 1;
+    color: var(--text-secondary);
+    font-weight: 600;
+}
+
+.top-bars {
+    display: grid;
+    gap: 0.9rem;
+}
+
+.top-bar-meta {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.88rem;
+    margin-bottom: 0.3rem;
+}
+
+.top-bar-meta strong {
+    color: var(--primary-color);
+}
+
+.top-bar-meta span {
+    color: var(--text-secondary);
+    font-weight: 600;
+}
+
+.top-bar-track {
+    height: 10px;
+    border-radius: 999px;
+    background: var(--invisible-color);
+    overflow: hidden;
+}
+
+.top-bar-fill {
+    height: 100%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, var(--primary-color), var(--tertiary-color));
+}
+
+.logs-head {
+    margin-bottom: 1rem;
+}
+
+.table-scroll {
+    width: 100%;
+    overflow-x: auto;
+}
+
+.logs-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.88rem;
+    min-width: 620px;
+}
+
+.logs-table th {
+    text-align: left;
+    padding: 0.75rem;
+    background: var(--background-color);
+    color: var(--primary-color);
+    font-weight: 800;
+    border-bottom: 1px solid var(--border-color);
+}
+
+.logs-table td {
+    padding: 0.75rem;
+    border-bottom: 1px solid rgba(196, 198, 206, 0.45);
+    color: var(--text-secondary);
+    vertical-align: middle;
+}
+
+.log-email {
+    display: block;
+    font-size: 0.76rem;
+    color: var(--text-tertiary);
+}
+
+.log-event {
+    display: inline-block;
+    padding: 0.25rem 0.65rem;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-weight: 800;
+}
+
+.log-event--ingreso {
+    background: rgba(18, 183, 106, 0.14);
+    color: #027a48;
+}
+
+.log-event--salida {
+    background: rgba(0, 155, 209, 0.14);
+    color: #0077a3;
+}
+
+.log-event--intento_fallido {
+    background: #fff7e6;
+    color: #b54708;
+}
+
+.log-event--bloqueo {
+    background: #fff1f0;
+    color: #b42318;
+}
+
 @media (max-width: 960px) {
+    .charts-grid {
+        grid-template-columns: 1fr;
+    }
     .admin-page {
         width: 95%;
     }

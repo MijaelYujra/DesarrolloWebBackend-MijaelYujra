@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/useAuth';
 import { useCart } from '../../context/useCart';
-import { apiRequest, formatCOP } from '../../services/api';
+import { apiRequest, formatCOP, getStoredToken } from '../../services/api';
 import './Cuenta.css';
 
 const STATUS_LABELS = {
@@ -93,10 +93,32 @@ function Cuenta() {
     }
   };
 
-  const handleLogout = () => {
-    logout();
+  const handleLogout = async () => {
+    await logout();
     showToast('Has cerrado sesión');
     navigate('/inicio');
+  };
+
+  const handleDownloadReceipt = async (order) => {
+    try {
+      const token = getStoredToken();
+      const res = await fetch(`/api/orders/${order.id}/receipt/pdf`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+      if (!res.ok) throw new Error('No se pudo generar el comprobante PDF');
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `comprobante-${order.orderCode}.pdf`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      showToast(`Comprobante ${order.orderCode} descargado`);
+    } catch (err) {
+      showToast(err.message || 'Error al descargar comprobante', 'error');
+    }
   };
 
   return (
@@ -157,7 +179,7 @@ function Cuenta() {
                 onChange={(e) =>
                   setProfileDraft((p) => ({ ...p, phone: e.target.value }))
                 }
-                placeholder="+57 300 000 0000"
+                placeholder="+591 70000000"
               />
             </label>
 
@@ -172,7 +194,7 @@ function Cuenta() {
                     defaultAddress: e.target.value,
                   }))
                 }
-                placeholder="Calle, número y apartamento"
+                placeholder="Av./Calle, número, zona o edificio"
               />
             </label>
 
@@ -224,7 +246,7 @@ function Cuenta() {
                     <div>
                       <strong>{order.orderCode}</strong>
                       <small>
-                        {new Date(order.createdAt.replace(' ', 'T') + 'Z').toLocaleString('es-CO')}
+                        {new Date(order.createdAt.replace(' ', 'T') + 'Z').toLocaleString('es-BO')}
                       </small>
                     </div>
                     <span
@@ -251,15 +273,25 @@ function Cuenta() {
                       <strong>Total: {formatCOP(order.total)}</strong>
                     </div>
 
-                    {order.status === 'RECIBIDO' && (
+                    <div className="order-footer-btns">
                       <button
                         type="button"
-                        className="btn-cancel-order"
-                        onClick={() => handleCancelOrder(order.id)}
+                        className="btn-receipt-pdf"
+                        onClick={() => handleDownloadReceipt(order)}
                       >
-                        Cancelar pedido
+                        📄 Comprobante PDF
                       </button>
-                    )}
+
+                      {order.status === 'RECIBIDO' && (
+                        <button
+                          type="button"
+                          className="btn-cancel-order"
+                          onClick={() => handleCancelOrder(order.id)}
+                        >
+                          Cancelar pedido
+                        </button>
+                      )}
+                    </div>
                   </div>
                 </article>
               ))}

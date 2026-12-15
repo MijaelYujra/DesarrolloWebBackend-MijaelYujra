@@ -226,7 +226,7 @@ function Inicio() {
 
       <div className="fin-hero">
         <p>
-          Bocadillos cocinándose ahora • Despachos en 35 minutos • Envío gratis desde Bs.25.00 con cupón PINGUI10
+          Bocadillos cocinándose ahora • Despachos en 35 minutos • Envío gratis desde Bs. 25.000 con cupón PINGUI10
         </p>
       </div>
 
@@ -375,7 +375,7 @@ function Inicio() {
             <span>Horario Continuo</span>
             <strong>Pedidos listos en 35 minutos</strong>
             <small>
-              Crea tu cuenta o pide directamente desde el carrito con pago en Nequi, tarjeta o efectivo.
+              Crea tu cuenta o pide directamente desde el carrito con pago por QR Simple, tarjeta o efectivo.
             </small>
             <button
               type="button"

@@ -30,10 +30,10 @@ export function AuthProvider({ children }) {
     };
   }, []);
 
-  const login = async (email, password) => {
+  const login = async (email, password, captchaId, captchaAnswer) => {
     const res = await apiRequest('/auth/login', {
       method: 'POST',
-      body: JSON.stringify({ email, password }),
+      body: JSON.stringify({ email, password, captchaId, captchaAnswer }),
     });
     setStoredToken(res.accessToken);
     setUser(res.user);
@@ -59,7 +59,14 @@ export function AuthProvider({ children }) {
     return updated;
   };
 
-  const logout = () => {
+  const logout = async () => {
+    if (getStoredToken()) {
+      try {
+        await apiRequest('/auth/logout', { method: 'POST' });
+      } catch {
+        // ignore network error on logout
+      }
+    }
     setStoredToken(null);
     setUser(null);
   };

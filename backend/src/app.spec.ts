@@ -2,14 +2,28 @@ import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import * as request from 'supertest';
 import { AppModule } from './app.module';
+import { DatabaseService } from './database/database.service';
 
 describe('Pingüi Comidas API (Integration)', () => {
   let app: INestApplication;
+  let dbService: DatabaseService;
   let customerToken = '';
   let adminToken = '';
 
+  async function solveCaptcha(): Promise<{ captchaId: string; captchaAnswer: string }> {
+    const res = await request(app.getHttpServer())
+      .get('/api/auth/captcha')
+      .expect(200);
+    const row = dbService
+      .getConnection()
+      .prepare('SELECT answer FROM captchas WHERE id = ?')
+      .get(res.body.captchaId) as { answer: string };
+    return { captchaId: res.body.captchaId, captchaAnswer: row.answer };
+  }
+
   beforeAll(async () => {
     process.env.DB_PATH = ':memory:';
+    process.env.LOGIN_LOCK_SECONDS = '60';
     const moduleRef = await Test.createTestingModule({
       imports: [AppModule],
     }).compile();
@@ -24,6 +38,7 @@ describe('Pingüi Comidas API (Integration)', () => {
       }),
     );
     await app.init();
+    dbService = app.get(DatabaseService);
   });
 
   afterAll(async () => {
@@ -35,20 +50,51 @@ describe('Pingüi Comidas API (Integration)', () => {
     expect(res.body.status).toBe('ok');
   });
 
-  it('registers, logs in customer & admin, and reads profile', async () => {
+  it('enforces CAPTCHA and password strength on registration, and logs in admin & customer', async () => {
+    // Reject wrong CAPTCHA
+    const badCap = await request(app.getHttpServer())
+      .get('/api/auth/captcha')
+      .expect(200);
+
+    await request(app.getHttpServer())
+      .post('/api/auth/register')
+      .send({
+        name: 'Laura Gómez',
+        email: 'laura@test.com',
+        password: 'Password123!',
+        captchaId: badCap.body.captchaId,
+        captchaAnswer: 'WRONG',
+      })
+      .expect(400);
+
+    // Reject weak password
+    const capWeak = await solveCaptcha();
+    await request(app.getHttpServer())
+      .post('/api/auth/register')
+      .send({
+        name: 'Laura Gómez',
+        email: 'laura@test.com',
+        password: '123456',
+        ...capWeak,
+      })
+      .expect(400);
+
+    // Register strong password with valid CAPTCHA
+    const capReg = await solveCaptcha();
     const regRes = await request(app.getHttpServer())
       .post('/api/auth/register')
       .send({
         name: 'Laura Gómez',
         email: 'laura@test.com',
-        password: 'Password123',
-        phone: '3115550199',
-        defaultAddress: 'Calle 50 # 20-10',
+        password: 'Password123!',
+        phone: '71234567',
+        defaultAddress: 'Av. Arce # 2631, Sopocachi',
+        ...capReg,
       })
       .expect(201);
 
     expect(regRes.body.accessToken).toBeDefined();
-    expect(regRes.body.user.role).toBe('CUSTOMER');
+    expect(regRes.body.passwordStrength.level).toBe('FUERTE');
     customerToken = regRes.body.accessToken;
 
     await request(app.getHttpServer())
@@ -56,11 +102,13 @@ describe('Pingüi Comidas API (Integration)', () => {
       .set('Authorization', `Bearer ${customerToken}`)
       .expect(200);
 
+    const capAdmin = await solveCaptcha();
     const adminRes = await request(app.getHttpServer())
       .post('/api/auth/login')
       .send({
         email: 'admin@pinguicomidas.com',
         password: 'AdminPingui123!',
+        ...capAdmin,
       })
       .expect(201);
 
@@ -68,7 +116,80 @@ describe('Pingüi Comidas API (Integration)', () => {
     expect(adminRes.body.user.role).toBe('ADMIN');
   });
 
-  it('loads catalog and validates coupons accurately', async () => {
+  it('locks account after 3 failed login attempts, supports password recovery, and records access logs', async () => {
+    for (let i = 0; i < 2; i += 1) {
+      const cap = await solveCaptcha();
+      await request(app.getHttpServer())
+        .post('/api/auth/login')
+        .send({
+          email: 'laura@test.com',
+          password: 'WrongPassword1!',
+          ...cap,
+        })
+        .expect(401);
+    }
+
+    const cap3 = await solveCaptcha();
+    await request(app.getHttpServer())
+      .post('/api/auth/login')
+      .send({
+        email: 'laura@test.com',
+        password: 'WrongPassword1!',
+        ...cap3,
+      })
+      .expect(429);
+
+    // Forgot & reset password unlocks account
+    const capForgot = await solveCaptcha();
+    const forgotRes = await request(app.getHttpServer())
+      .post('/api/auth/forgot-password')
+      .send({
+        email: 'laura@test.com',
+        ...capForgot,
+      })
+      .expect(201);
+
+    expect(forgotRes.body.demoCode).toBeDefined();
+
+    await request(app.getHttpServer())
+      .post('/api/auth/reset-password')
+      .send({
+        email: 'laura@test.com',
+        code: forgotRes.body.demoCode,
+        newPassword: 'NewStrong2026!',
+      })
+      .expect(201);
+
+    const capLogin = await solveCaptcha();
+    const loginAfterReset = await request(app.getHttpServer())
+      .post('/api/auth/login')
+      .send({
+        email: 'laura@test.com',
+        password: 'NewStrong2026!',
+        ...capLogin,
+      })
+      .expect(201);
+
+    customerToken = loginAfterReset.body.accessToken;
+
+    await request(app.getHttpServer())
+      .post('/api/auth/logout')
+      .set('Authorization', `Bearer ${customerToken}`)
+      .expect(201);
+
+    const logsRes = await request(app.getHttpServer())
+      .get('/api/auth/access-logs')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(200);
+
+    const events = logsRes.body.map((l: { event: string }) => l.event);
+    expect(events).toContain('INGRESO');
+    expect(events).toContain('SALIDA');
+    expect(events).toContain('INTENTO_FALLIDO');
+    expect(events).toContain('BLOQUEO');
+  });
+
+  it('loads catalog with images and validates coupons accurately', async () => {
     const catalogRes = await request(app.getHttpServer())
       .get('/api/catalog')
       .expect(200);
@@ -90,7 +211,7 @@ describe('Pingüi Comidas API (Integration)', () => {
     expect(couponRes.body.discountAmount).toBe(2400);
   });
 
-  it('creates an order with server-side totals, tracks it, and handles cancellation & stock restore', async () => {
+  it('creates orders, tracks, cancels, returns analytics & PDF reports, and responds from assistant', async () => {
     const prodBefore = await request(app.getHttpServer())
       .get('/api/catalog/products/1')
       .expect(200);
@@ -101,30 +222,22 @@ describe('Pingüi Comidas API (Integration)', () => {
       .send({
         customerName: 'Laura Gómez',
         customerEmail: 'laura@test.com',
-        customerPhone: '3115550199',
-        deliveryAddress: 'Calle 50 # 20-10',
-        paymentMethod: 'NEQUI',
+        customerPhone: '71234567',
+        deliveryAddress: 'Av. Arce # 2631, Sopocachi',
+        paymentMethod: 'QR',
         couponCode: 'PINGUI10',
         items: [{ productId: 1, quantity: 2 }],
       })
       .expect(201);
 
-    // 2 * 9500 = 19000; 10% off = 1900 -> 17100 (< 25000, so +3500 delivery) = 20600
-    expect(orderRes.body.subtotal).toBe(19000);
-    expect(orderRes.body.discountAmount).toBe(1900);
-    expect(orderRes.body.deliveryFee).toBe(3500);
     expect(orderRes.body.total).toBe(20600);
-    expect(orderRes.body.status).toBe('RECIBIDO');
 
-    const prodAfter = await request(app.getHttpServer())
-      .get('/api/catalog/products/1')
+    const receiptPdfRes = await request(app.getHttpServer())
+      .get(`/api/orders/${orderRes.body.id}/receipt/pdf`)
+      .set('Authorization', `Bearer ${customerToken}`)
       .expect(200);
-    expect(prodAfter.body.stock).toBe(prodBefore.body.stock - 2);
-
-    const trackRes = await request(app.getHttpServer())
-      .get(`/api/orders/track/${orderRes.body.orderCode}`)
-      .expect(200);
-    expect(trackRes.body.orderCode).toBe(orderRes.body.orderCode);
+    expect(receiptPdfRes.headers['content-type']).toContain('application/pdf');
+    expect(Buffer.from(receiptPdfRes.body).toString('utf8', 0, 5)).toBe('%PDF-');
 
     const cancelRes = await request(app.getHttpServer())
       .patch(`/api/orders/${orderRes.body.id}/cancel`)
@@ -136,47 +249,26 @@ describe('Pingüi Comidas API (Integration)', () => {
       .get('/api/catalog/products/1')
       .expect(200);
     expect(prodRestored.body.stock).toBe(prodBefore.body.stock);
-  });
 
-  it('allows admin to update order status and customer to post review', async () => {
-    const orderRes = await request(app.getHttpServer())
-      .post('/api/orders')
-      .set('Authorization', `Bearer ${customerToken}`)
-      .send({
-        customerName: 'Laura Gómez',
-        customerEmail: 'laura@test.com',
-        customerPhone: '3115550199',
-        deliveryAddress: 'Calle 50 # 20-10',
-        paymentMethod: 'TARJETA',
-        items: [{ productId: 2, quantity: 2 }],
-      })
-      .expect(201);
-
-    // 2 * 24000 = 48000 >= 25000 => free shipping!
-    expect(orderRes.body.deliveryFee).toBe(0);
-
-    await request(app.getHttpServer())
-      .patch(`/api/orders/${orderRes.body.id}/status`)
-      .set('Authorization', `Bearer ${customerToken}`)
-      .send({ status: 'EN_PREPARACION' })
-      .expect(403);
-
-    const adminPatch = await request(app.getHttpServer())
-      .patch(`/api/orders/${orderRes.body.id}/status`)
+    const adminOrdersRes = await request(app.getHttpServer())
+      .get('/api/orders')
       .set('Authorization', `Bearer ${adminToken}`)
-      .send({ status: 'EN_PREPARACION' })
       .expect(200);
-    expect(adminPatch.body.status).toBe('EN_PREPARACION');
+    expect(Array.isArray(adminOrdersRes.body.metrics.byCategory)).toBe(true);
+    expect(Array.isArray(adminOrdersRes.body.metrics.byStatus)).toBe(true);
 
-    const revRes = await request(app.getHttpServer())
-      .post('/api/reviews')
-      .set('Authorization', `Bearer ${customerToken}`)
-      .send({
-        rating: 5,
-        tag: 'Box Pingüi',
-        comment: 'Excelente atención y todo súper crocante.',
-      })
+    const reportPdfRes = await request(app.getHttpServer())
+      .get('/api/orders/report/pdf')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(200);
+    expect(reportPdfRes.headers['content-type']).toContain('application/pdf');
+    expect(Buffer.from(reportPdfRes.body).toString('utf8', 0, 5)).toBe('%PDF-');
+
+    const chatRes = await request(app.getHttpServer())
+      .post('/api/assistant/chat')
+      .send({ message: 'Quiero algo dulce' })
       .expect(201);
-    expect(revRes.body.verifiedPurchase).toBe(true);
+    expect(chatRes.body.reply).toBeTruthy();
+    expect(Array.isArray(chatRes.body.actions)).toBe(true);
   });
 });

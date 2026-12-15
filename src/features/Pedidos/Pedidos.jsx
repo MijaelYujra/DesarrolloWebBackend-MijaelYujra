@@ -39,7 +39,7 @@ function Pedidos() {
     customerEmail: null,
     customerPhone: null,
     deliveryAddress: null,
-    paymentMethod: 'NEQUI',
+    paymentMethod: 'QR',
     notes: '',
   });
   const [submitting, setSubmitting] = useState(false);
@@ -544,7 +544,7 @@ function Pedidos() {
                         customerPhone: e.target.value,
                       }))
                     }
-                    placeholder="+57 310 000 0000"
+                    placeholder="+591 71234567"
                   />
                 </label>
               </div>
@@ -562,7 +562,7 @@ function Pedidos() {
                       deliveryAddress: e.target.value,
                     }))
                   }
-                  placeholder="Calle, carrera, torre / apartamento"
+                  placeholder="Ej. Av. Arce # 2631, Sopocachi, Piso 3"
                 />
               </label>
 
@@ -570,8 +570,8 @@ function Pedidos() {
                 <span>Método de pago</span>
                 <div className="payment-grid">
                   {[
-                    { id: 'NEQUI', label: 'Nequi / Daviplata' },
-                    { id: 'TARJETA', label: 'Tarjeta / Datáfono' },
+                    { id: 'QR', label: 'QR Simple / Tigo Money' },
+                    { id: 'TARJETA', label: 'Tarjeta / POS' },
                     { id: 'EFECTIVO', label: 'Efectivo contraentrega' },
                   ].map((pm) => (
                     <button

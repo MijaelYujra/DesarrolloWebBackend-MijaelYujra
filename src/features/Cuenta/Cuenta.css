@@ -271,6 +271,24 @@
     font-size: 0.82rem;
 }
 
+.order-footer-btns {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.btn-receipt-pdf {
+    border: 1px solid var(--border-color);
+    background: var(--box-color);
+    color: var(--primary-color);
+    border-radius: 12px;
+    padding: 0.5rem 0.85rem;
+    font-family: var(--font-secondary);
+    font-weight: 700;
+    font-size: 0.8rem;
+    cursor: pointer;
+}
+
 .empty-state {
     color: var(--text-secondary);
     display: flex;

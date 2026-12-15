@@ -10,6 +10,7 @@ import {
   OrderStatus,
   UpdateOrderStatusDto,
 } from './dto/orders.dto';
+import { buildOrderReceiptPdf, buildSalesReportPdf } from './orders.report';
 
 const DELIVERY_FEE = 3500;
 const FREE_SHIPPING_THRESHOLD = 25000;
@@ -193,7 +194,7 @@ export class OrdersService {
         }
         if (subtotal < coupon.minSubtotal) {
           throw new BadRequestException(
-            `El cupón ${coupon.code} requiere un mínimo de $${coupon.minSubtotal.toLocaleString('es-CO')}`,
+            `El cupón ${coupon.code} requiere un mínimo de Bs. ${coupon.minSubtotal.toLocaleString('es-BO')}`,
           );
         }
 
@@ -317,15 +318,124 @@ export class OrdersService {
         o.status === 'EN_CAMINO',
     ).length;
 
+    const statusCounts: Record<OrderStatus, number> = {
+      RECIBIDO: 0,
+      EN_PREPARACION: 0,
+      EN_CAMINO: 0,
+      ENTREGADO: 0,
+      CANCELADO: 0,
+    };
+    orders.forEach((o) => {
+      statusCounts[o.status] = (statusCounts[o.status] || 0) + 1;
+    });
+
+    const paymentMap = new Map<string, { count: number; revenue: number }>();
+    activeOrders.forEach((o) => {
+      const curr = paymentMap.get(o.paymentMethod) || { count: 0, revenue: 0 };
+      curr.count += 1;
+      curr.revenue += o.total;
+      paymentMap.set(o.paymentMethod, curr);
+    });
+
+    const catRows = db
+      .prepare(
+        `SELECT COALESCE(p.category, 'SABORES') as category,
+                SUM(oi.quantity) as units,
+                SUM(oi.lineTotal) as revenue
+         FROM order_items oi
+         JOIN orders o ON o.id = oi.orderId
+         LEFT JOIN products p ON p.id = oi.productId
+         WHERE o.status != 'CANCELADO'
+         GROUP BY COALESCE(p.category, 'SABORES')
+         ORDER BY revenue DESC`,
+      )
+      .all() as Array<{ category: string; units: number; revenue: number }>;
+
+    const topProductRows = db
+      .prepare(
+        `SELECT oi.productName as name,
+                SUM(oi.quantity) as units,
+                SUM(oi.lineTotal) as revenue
+         FROM order_items oi
+         JOIN orders o ON o.id = oi.orderId
+         WHERE o.status != 'CANCELADO'
+         GROUP BY oi.productName
+         ORDER BY units DESC, revenue DESC
+         LIMIT 6`,
+      )
+      .all() as Array<{ name: string; units: number; revenue: number }>;
+
     return {
       orders,
       metrics: {
         totalOrders: orders.length,
         pendingOrders: pendingCount,
-        deliveredOrders: orders.filter((o) => o.status === 'ENTREGADO').length,
+        deliveredOrders: statusCounts.ENTREGADO,
+        cancelledOrders: statusCounts.CANCELADO,
         totalRevenue,
+        byStatus: Object.entries(statusCounts).map(([label, count]) => ({
+          label,
+          count,
+        })),
+        byPaymentMethod: Array.from(paymentMap.entries()).map(
+          ([label, vals]) => ({
+            label,
+            count: vals.count,
+            revenue: vals.revenue,
+          }),
+        ),
+        byCategory: catRows.map((c) => ({
+          label: c.category,
+          units: Number(c.units || 0),
+          revenue: Number(c.revenue || 0),
+        })),
+        topProducts: topProductRows.map((p) => ({
+          name: p.name,
+          units: Number(p.units || 0),
+          revenue: Number(p.revenue || 0),
+        })),
       },
     };
+  }
+
+  async generateSalesReportPdf(): Promise<Buffer> {
+    const { orders, metrics } = this.getAllAdmin();
+    const db = this.dbService.getConnection();
+    const products = db
+      .prepare('SELECT name, category, price, stock, active FROM products ORDER BY id ASC')
+      .all() as Array<{
+      name: string;
+      category: string;
+      price: number;
+      stock: number;
+      active: number;
+    }>;
+
+    return buildSalesReportPdf({
+      orders,
+      metrics,
+      products: products.map((p) => ({ ...p, active: p.active === 1 })),
+    });
+  }
+
+  async generateReceiptPdf(
+    orderId: number,
+    requester: { sub: number; role: 'CUSTOMER' | 'ADMIN' },
+  ): Promise<Buffer> {
+    const db = this.dbService.getConnection();
+    const row = db
+      .prepare('SELECT * FROM orders WHERE id = ?')
+      .get(orderId) as unknown as OrderRow | undefined;
+
+    if (!row) {
+      throw new NotFoundException('Pedido no encontrado');
+    }
+    if (requester.role !== 'ADMIN' && row.userId !== requester.sub) {
+      throw new ForbiddenException('No tienes acceso a este comprobante');
+    }
+
+    const hydrated = this.hydrateOrder(row);
+    return buildOrderReceiptPdf(hydrated);
   }
 
   updateStatus(orderId: number, dto: UpdateOrderStatusDto) {

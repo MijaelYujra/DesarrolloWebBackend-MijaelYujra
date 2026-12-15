@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { AppController } from './app.controller';
+import { AssistantModule } from './assistant/assistant.module';
 import { AuthModule } from './auth/auth.module';
 import { CatalogModule } from './catalog/catalog.module';
 import { DatabaseModule } from './database/database.module';
@@ -13,6 +14,7 @@ import { ReviewsModule } from './reviews/reviews.module';
     CatalogModule,
     OrdersModule,
     ReviewsModule,
+    AssistantModule,
   ],
   controllers: [AppController],
 })

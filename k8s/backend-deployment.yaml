@@ -1,0 +1,59 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: pingui-backend
+  namespace: pingui-comidas
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: pingui-backend
+  template:
+    metadata:
+      labels:
+        app: pingui-backend
+    spec:
+      containers:
+        - name: backend
+          image: pingui-backend:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 3001
+          envFrom:
+            - configMapRef:
+                name: pingui-config
+            - secretRef:
+                name: pingui-secrets
+          volumeMounts:
+            - name: sqlite-storage
+              mountPath: /app/data
+          readinessProbe:
+            httpGet:
+              path: /api/health
+              port: 3001
+            initialDelaySeconds: 8
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /api/health
+              port: 3001
+            initialDelaySeconds: 15
+            periodSeconds: 20
+      volumes:
+        - name: sqlite-storage
+          persistentVolumeClaim:
+            claimName: pingui-sqlite-pvc
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: backend
+  namespace: pingui-comidas
+spec:
+  selector:
+    app: pingui-backend
+  ports:
+    - protocol: TCP
+      port: 3001
+      targetPort: 3001
+  type: ClusterIP

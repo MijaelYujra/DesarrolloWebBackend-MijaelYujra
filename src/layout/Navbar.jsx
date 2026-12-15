@@ -4,6 +4,7 @@ import { useAuth } from '../context/useAuth';
 import { useCart } from '../context/useCart';
 import Footer from '../components/Footer';
 import CartSidebar from '../components/CartSidebar';
+import AssistantWidget from '../components/AssistantWidget';
 import usuarioIcon from '../assets/usuario.png';
 import './Navbar.css';
 
@@ -118,8 +119,8 @@ function Navbar() {
               <button
                 type="button"
                 className="cuenta-logout-mini"
-                onClick={() => {
-                  logout();
+                onClick={async () => {
+                  await logout();
                   navigate('/inicio');
                 }}
                 title="Cerrar sesión"
@@ -162,6 +163,8 @@ function Navbar() {
           onCloseMobile={() => setMobileCartOpen(false)}
         />
       )}
+
+      <AssistantWidget />
     </div>
   );
 }

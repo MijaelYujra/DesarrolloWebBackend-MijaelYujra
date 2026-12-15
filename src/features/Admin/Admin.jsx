@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import { useAuth } from '../../context/useAuth';
 import { useCart } from '../../context/useCart';
-import { apiRequest, formatCOP } from '../../services/api';
+import { apiRequest, formatCOP, getStoredToken } from '../../services/api';
 import './Admin.css';
 
 const ORDER_STATUSES = [
@@ -13,14 +13,227 @@ const ORDER_STATUSES = [
   'CANCELADO',
 ];
 
+const STATUS_COLORS = {
+  RECIBIDO: '#009bd1',
+  EN_PREPARACION: '#fd651e',
+  EN_CAMINO: '#f79009',
+  ENTREGADO: '#12b76a',
+  CANCELADO: '#d92d20',
+};
+
+function SalesCharts({ metrics }) {
+  if (!metrics) return null;
+
+  const categories = metrics.byCategory || [];
+  const maxCatRevenue = Math.max(1, ...categories.map((c) => c.revenue));
+
+  const statuses = (metrics.byStatus || []).filter((s) => s.count > 0);
+  const totalStatusCount = Math.max(
+    1,
+    statuses.reduce((acc, s) => acc + s.count, 0),
+  );
+
+  // Build SVG donut segments
+  const radius = 56;
+  const circumference = 2 * Math.PI * radius;
+  const donutSegments = statuses.reduce((acc, st) => {
+    const pct = st.count / totalStatusCount;
+    const dash = pct * circumference;
+    const prevOffset = acc.length > 0 ? acc[acc.length - 1].nextOffset : 0;
+    acc.push({
+      ...st,
+      dash,
+      offset: prevOffset,
+      nextOffset: prevOffset + dash,
+      color: STATUS_COLORS[st.label] || '#0e2a47',
+    });
+    return acc;
+  }, []);
+
+  const topProducts = metrics.topProducts || [];
+  const maxUnits = Math.max(1, ...topProducts.map((p) => p.units));
+
+  return (
+    <div className="charts-grid">
+      <article className="chart-card">
+        <div className="chart-head">
+          <h3>Ingresos por categoría</h3>
+          <small>Ventas activas acumuladas</small>
+        </div>
+        {categories.length === 0 ? (
+          <p className="chart-empty">Sin ventas registradas aún.</p>
+        ) : (
+          <svg
+            viewBox="0 0 420 210"
+            className="chart-svg"
+            role="img"
+            aria-label="Gráfico de barras de ingresos por categoría"
+          >
+            {categories.map((cat, idx) => {
+              const y = 18 + idx * 44;
+              const barWidth = Math.max(
+                14,
+                Math.round((cat.revenue / maxCatRevenue) * 235),
+              );
+              return (
+                <g key={cat.label}>
+                  <text
+                    x="4"
+                    y={y + 18}
+                    fill="#0e2a47"
+                    fontSize="12"
+                    fontWeight="700"
+                  >
+                    {cat.label}
+                  </text>
+                  <rect
+                    x="92"
+                    y={y + 3}
+                    width="235"
+                    height="22"
+                    rx="8"
+                    fill="#f2f4f6"
+                  />
+                  <rect
+                    x="92"
+                    y={y + 3}
+                    width={barWidth}
+                    height="22"
+                    rx="8"
+                    fill={idx % 2 === 0 ? '#fd651e' : '#009bd1'}
+                  />
+                  <text
+                    x="336"
+                    y={y + 18}
+                    fill="#191c1e"
+                    fontSize="11.5"
+                    fontWeight="700"
+                  >
+                    {formatCOP(cat.revenue)}
+                  </text>
+                </g>
+              );
+            })}
+          </svg>
+        )}
+      </article>
+
+      <article className="chart-card">
+        <div className="chart-head">
+          <h3>Pedidos por estado</h3>
+          <small>Distribución operativa actual</small>
+        </div>
+        <div className="donut-layout">
+          <svg
+            viewBox="0 0 150 150"
+            className="donut-svg"
+            role="img"
+            aria-label="Gráfico circular de pedidos por estado"
+          >
+            <circle
+              cx="75"
+              cy="75"
+              r={radius}
+              fill="none"
+              stroke="#f2f4f6"
+              strokeWidth="22"
+            />
+            {donutSegments.map((seg) => (
+              <circle
+                key={seg.label}
+                cx="75"
+                cy="75"
+                r={radius}
+                fill="none"
+                stroke={seg.color}
+                strokeWidth="22"
+                strokeDasharray={`${seg.dash} ${circumference}`}
+                strokeDashoffset={-seg.offset}
+                transform="rotate(-90 75 75)"
+              />
+            ))}
+            <text
+              x="75"
+              y="72"
+              textAnchor="middle"
+              fill="#0e2a47"
+              fontSize="22"
+              fontWeight="800"
+            >
+              {metrics.totalOrders}
+            </text>
+            <text
+              x="75"
+              y="90"
+              textAnchor="middle"
+              fill="#74777e"
+              fontSize="10"
+              fontWeight="700"
+            >
+              PEDIDOS
+            </text>
+          </svg>
+
+          <ul className="donut-legend">
+            {donutSegments.map((seg) => (
+              <li key={seg.label}>
+                <span
+                  className="legend-dot"
+                  style={{ backgroundColor: seg.color }}
+                />
+                <span className="legend-label">{seg.label}</span>
+                <strong>{seg.count}</strong>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </article>
+
+      <article className="chart-card chart-card--wide">
+        <div className="chart-head">
+          <h3>Productos más pedidos</h3>
+          <small>Ranking por unidades vendidas</small>
+        </div>
+        {topProducts.length === 0 ? (
+          <p className="chart-empty">Sin ventas registradas aún.</p>
+        ) : (
+          <div className="top-bars">
+            {topProducts.map((prod) => (
+              <div key={prod.name} className="top-bar-row">
+                <div className="top-bar-meta">
+                  <strong>{prod.name}</strong>
+                  <span>
+                    {prod.units} und • {formatCOP(prod.revenue)}
+                  </span>
+                </div>
+                <div className="top-bar-track">
+                  <div
+                    className="top-bar-fill"
+                    style={{
+                      width: `${Math.round((prod.units / maxUnits) * 100)}%`,
+                    }}
+                  />
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </article>
+    </div>
+  );
+}
+
 function Admin() {
   const { loading, isAuthenticated, isAdmin } = useAuth();
   const { showToast } = useCart();
 
-  const [tab, setTab] = useState('orders');
+  const [tab, setTab] = useState('stats');
   const [ordersData, setOrdersData] = useState({ orders: [], metrics: null });
   const [products, setProducts] = useState([]);
+  const [accessLogs, setAccessLogs] = useState([]);
   const [loadingData, setLoadingData] = useState(true);
+  const [downloadingPdf, setDownloadingPdf] = useState(false);
+
   const [newProduct, setNewProduct] = useState({
     name: '',
     category: 'SALADO',
@@ -37,12 +250,14 @@ function Admin() {
     if (!isAdmin) return;
     setLoadingData(true);
     try {
-      const [ordersRes, productsRes] = await Promise.all([
+      const [ordersRes, productsRes, logsRes] = await Promise.all([
         apiRequest('/orders'),
         apiRequest('/catalog/products?includeInactive=true'),
+        apiRequest('/auth/access-logs?limit=80'),
       ]);
       setOrdersData(ordersRes);
       setProducts(productsRes);
+      setAccessLogs(logsRes);
     } catch (err) {
       showToast(err.message || 'Error al cargar panel administrativo', 'error');
     } finally {
@@ -56,11 +271,13 @@ function Admin() {
     Promise.all([
       apiRequest('/orders'),
       apiRequest('/catalog/products?includeInactive=true'),
+      apiRequest('/auth/access-logs?limit=80'),
     ])
-      .then(([ordersRes, productsRes]) => {
+      .then(([ordersRes, productsRes, logsRes]) => {
         if (!active) return;
         setOrdersData(ordersRes);
         setProducts(productsRes);
+        setAccessLogs(logsRes);
       })
       .catch(() => {})
       .finally(() => {
@@ -78,6 +295,33 @@ function Admin() {
   if (!isAuthenticated || !isAdmin) {
     return <Navigate to="/login" state={{ from: '/admin' }} replace />;
   }
+
+  const handleDownloadPdf = async () => {
+    setDownloadingPdf(true);
+    try {
+      const token = getStoredToken();
+      const res = await fetch('/api/orders/report/pdf', {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+      if (!res.ok) {
+        throw new Error('No se pudo generar el reporte PDF');
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'reporte-ventas-pingui.pdf';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      showToast('Reporte PDF descargado');
+    } catch (err) {
+      showToast(err.message || 'Error al descargar PDF', 'error');
+    } finally {
+      setDownloadingPdf(false);
+    }
+  };
 
   const handleStatusChange = async (orderId, status) => {
     try {
@@ -122,18 +366,28 @@ function Admin() {
     }
   };
 
-  const handleToggleProduct = async (product) => {
+  const handleLogicalDelete = async (product) => {
+    try {
+      await apiRequest(`/catalog/products/${product.id}`, {
+        method: 'DELETE',
+      });
+      showToast(`${product.name} eliminado lógicamente (active = 0)`);
+      loadDashboard();
+    } catch (err) {
+      showToast(err.message || 'No se pudo eliminar', 'error');
+    }
+  };
+
+  const handleRestoreProduct = async (product) => {
     try {
       await apiRequest(`/catalog/products/${product.id}`, {
         method: 'PATCH',
-        body: JSON.stringify({ active: !product.active }),
+        body: JSON.stringify({ active: true }),
       });
-      showToast(
-        `${product.name} ${product.active ? 'desactivado' : 'activado'}`,
-      );
+      showToast(`${product.name} restaurado al catálogo`);
       loadDashboard();
     } catch (err) {
-      showToast(err.message || 'No se pudo actualizar', 'error');
+      showToast(err.message || 'No se pudo restaurar', 'error');
     }
   };
 
@@ -157,9 +411,27 @@ function Admin() {
           <p className="eyebrow">Obrador Central • Gestión</p>
           <h1>Panel Administrativo Pingüi</h1>
         </div>
-        <button type="button" className="btn-refresh" onClick={loadDashboard}>
-          Refrescar datos
-        </button>
+        <div className="admin-header-actions">
+          <button
+            type="button"
+            className="btn-pdf-report"
+            onClick={handleDownloadPdf}
+            disabled={downloadingPdf}
+          >
+            {downloadingPdf ? 'Generando PDF...' : '📄 Reporte PDF'}
+          </button>
+          <a
+            href="/api/docs"
+            target="_blank"
+            rel="noreferrer"
+            className="btn-swagger-link"
+          >
+            📘 API Swagger
+          </a>
+          <button type="button" className="btn-refresh" onClick={loadDashboard}>
+            Refrescar
+          </button>
+        </div>
       </header>
 
       {ordersData.metrics && (
@@ -186,22 +458,38 @@ function Admin() {
       <div className="admin-tabs">
         <button
           type="button"
+          className={tab === 'stats' ? 'active' : ''}
+          onClick={() => setTab('stats')}
+        >
+          📊 Estadísticas
+        </button>
+        <button
+          type="button"
           className={tab === 'orders' ? 'active' : ''}
           onClick={() => setTab('orders')}
         >
-          Pedidos ({ordersData.orders.length})
+          📦 Pedidos ({ordersData.orders.length})
         </button>
         <button
           type="button"
           className={tab === 'catalog' ? 'active' : ''}
           onClick={() => setTab('catalog')}
         >
-          Catálogo &amp; Stock ({products.length})
+          🥐 Catálogo &amp; Stock ({products.length})
+        </button>
+        <button
+          type="button"
+          className={tab === 'logs' ? 'active' : ''}
+          onClick={() => setTab('logs')}
+        >
+          🛡️ Logs de Acceso ({accessLogs.length})
         </button>
       </div>
 
       {loadingData ? (
         <p className="admin-loading-inline">Cargando datos del obrador...</p>
+      ) : tab === 'stats' ? (
+        <SalesCharts metrics={ordersData.metrics} />
       ) : tab === 'orders' ? (
         <section className="admin-orders-list">
           {ordersData.orders.map((order) => (
@@ -210,7 +498,9 @@ function Admin() {
                 <div className="admin-order-title">
                   <strong>{order.orderCode}</strong>
                   <span>{order.customerName}</span>
-                  <small>{order.customerPhone} • {order.paymentMethod}</small>
+                  <small>
+                    {order.customerPhone} • {order.paymentMethod}
+                  </small>
                 </div>
                 <p className="admin-order-address">{order.deliveryAddress}</p>
                 <div className="admin-order-items">
@@ -241,7 +531,7 @@ function Admin() {
             </article>
           ))}
         </section>
-      ) : (
+      ) : tab === 'catalog' ? (
         <div className="admin-catalog-grid">
           <section className="admin-create-card">
             <h2>Nuevo producto / combo</h2>
@@ -251,6 +541,7 @@ function Admin() {
                 <input
                   type="text"
                   required
+                  minLength={2}
                   value={newProduct.name}
                   onChange={(e) =>
                     setNewProduct((p) => ({ ...p, name: e.target.value }))
@@ -293,7 +584,7 @@ function Admin() {
 
               <div className="form-row-2">
                 <label>
-                  <span>Precio (COP)</span>
+                  <span>Precio (Bs.)</span>
                   <input
                     type="number"
                     min={1000}
@@ -337,6 +628,7 @@ function Admin() {
                 <textarea
                   rows={3}
                   required
+                  minLength={5}
                   value={newProduct.description}
                   onChange={(e) =>
                     setNewProduct((p) => ({ ...p, description: e.target.value }))
@@ -353,7 +645,10 @@ function Admin() {
 
           <section className="admin-products-list">
             {products.map((prod) => (
-              <article key={prod.id} className="admin-prod-row">
+              <article
+                key={prod.id}
+                className={`admin-prod-row ${!prod.active ? 'admin-prod-row--inactive' : ''}`}
+              >
                 <div className="admin-prod-left">
                   {prod.imageUrl ? (
                     <img
@@ -365,7 +660,12 @@ function Admin() {
                     <span className="prod-emoji">{prod.emoji}</span>
                   )}
                   <div>
-                    <strong>{prod.name}</strong>
+                    <strong>
+                      {prod.name}{' '}
+                      {!prod.active && (
+                        <em className="soft-deleted-tag">(Eliminado lógico)</em>
+                      )}
+                    </strong>
                     <small>
                       {prod.category} • {formatCOP(prod.price)}
                     </small>
@@ -389,18 +689,78 @@ function Admin() {
                     </button>
                   </div>
 
-                  <button
-                    type="button"
-                    className={`toggle-active ${prod.active ? 'on' : 'off'}`}
-                    onClick={() => handleToggleProduct(prod)}
-                  >
-                    {prod.active ? 'Activo' : 'Pausado'}
-                  </button>
+                  {prod.active ? (
+                    <button
+                      type="button"
+                      className="toggle-active off"
+                      onClick={() => handleLogicalDelete(prod)}
+                      title="Eliminación lógica (active = 0)"
+                    >
+                      Eliminar
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      className="toggle-active on"
+                      onClick={() => handleRestoreProduct(prod)}
+                      title="Restaurar registro"
+                    >
+                      Restaurar
+                    </button>
+                  )}
                 </div>
               </article>
             ))}
           </section>
         </div>
+      ) : (
+        <section className="logs-card">
+          <div className="logs-head">
+            <div>
+              <h2>Auditoría de Accesos</h2>
+              <p>Registro automático de ingresos, salidas, intentos fallidos y bloqueos.</p>
+            </div>
+          </div>
+          <div className="table-scroll">
+            <table className="logs-table">
+              <thead>
+                <tr>
+                  <th>Usuario</th>
+                  <th>IP</th>
+                  <th>Evento</th>
+                  <th>Navegador</th>
+                  <th>Fecha y Hora</th>
+                </tr>
+              </thead>
+              <tbody>
+                {accessLogs.map((log) => (
+                  <tr key={log.id}>
+                    <td>
+                      <strong>{log.userName}</strong>
+                      <small className="log-email">{log.userEmail}</small>
+                    </td>
+                    <td>
+                      <code>{log.ip}</code>
+                    </td>
+                    <td>
+                      <span
+                        className={`log-event log-event--${String(log.event).toLowerCase()}`}
+                      >
+                        {log.event}
+                      </span>
+                    </td>
+                    <td>{log.browser}</td>
+                    <td>
+                      {new Date(
+                        log.createdAt.replace(' ', 'T') + 'Z',
+                      ).toLocaleString('es-BO')}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
       )}
     </div>
   );

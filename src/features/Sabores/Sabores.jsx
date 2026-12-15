@@ -21,7 +21,7 @@ const FALLBACK_GROUPS = [
     title: 'Dulces',
     subtitle: 'Endulzan cada momento',
     items: [
-      { id: 5, name: 'Dulce de leche', description: 'Arequipe artesanal cocido a fuego lento.', unitPrice: 4800 },
+      { id: 5, name: 'Dulce de leche', description: 'Dulce de leche artesanal cocido a fuego lento.', unitPrice: 4800 },
       { id: 6, name: 'Chocolate', description: 'Ganache cremoso de cacao al 60% con centro fluido.', unitPrice: 5200 },
       { id: 7, name: 'Frutos rojos', description: 'Compota natural de mora, fresa y queso crema.', unitPrice: 5400 },
       { id: 8, name: 'Vainilla con canela', description: 'Crema pastelera de vainilla natural con canela.', unitPrice: 4700 },
