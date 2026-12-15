@@ -1,0 +1,70 @@
+@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400..900;1,400..900&family=Plus+Jakarta+Sans:ital,wght@0,200..800;1,200..800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Epilogue:ital,wght@0,100..900;1,100..900&display=swap');
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+:root {
+    --primary-color:       #0e2a47;
+    --secondary-color:     #fd651e;
+    --tertiary-color:      #009bd1;
+    --neutral-color:       #191c1e;
+    --inverted-color:      #2d3133;
+    --invisible-color:     #f2f4f6;
+    --background-color:    #f7f9fb;
+    --box-color:           #ffffff;
+    --border-color:        #c4c6ce;
+    --text-primary:        #191c1e;
+    --text-secondary:      #43474d;
+    --text-tertiary:       #74777e;
+    --text-fourth:         #afc8ed;
+    --text-white:          #ffffff;
+    --font-primary: 'Playfair Display', serif;
+    --font-secondary: 'Plus Jakarta Sans', sans-serif;
+    --font-tertiary: 'Epilogue', sans-serif;
+}
+
+body {
+    background-color: var(--background-color);
+    color: var(--text-primary);
+    font-family: var(--font-secondary);
+    min-height: 100vh;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+}
+
+.pingui-toast {
+    position: fixed;
+    left: 24px;
+    bottom: 24px;
+    z-index: 2000;
+    display: flex;
+    align-items: center;
+    gap: 0.7rem;
+    padding: 0.85rem 1.25rem;
+    border-radius: 16px;
+    background: var(--primary-color);
+    color: var(--text-white);
+    box-shadow: 0 18px 36px rgba(14, 42, 71, 0.28);
+    font-size: 0.92rem;
+    font-weight: 600;
+    animation: toastSlideUp 0.25s ease;
+}
+
+.pingui-toast--error {
+    background: #b42318;
+}
+
+@keyframes toastSlideUp {
+    from {
+        opacity: 0;
+        transform: translateY(12px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}

@@ -1,0 +1,296 @@
+.cuenta-page {
+    min-height: calc(100vh - 72px);
+    width: 85%;
+    max-width: 1260px;
+    margin: 0 auto;
+    padding: 3rem 1.5rem 5rem;
+}
+
+.cuenta-loading {
+    min-height: 60vh;
+    display: grid;
+    place-items: center;
+    color: var(--primary-color);
+    font-weight: 700;
+}
+
+.cuenta-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 1rem;
+    margin-bottom: 2rem;
+    padding-bottom: 1.5rem;
+    border-bottom: 1px solid var(--border-color);
+}
+
+.cuenta-header h1 {
+    font-family: var(--font-primary);
+    color: var(--primary-color);
+    font-size: clamp(2rem, 3vw, 2.8rem);
+}
+
+.cuenta-sub {
+    color: var(--text-secondary);
+    margin-top: 0.35rem;
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    flex-wrap: wrap;
+}
+
+.role-pill {
+    padding: 0.25rem 0.7rem;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 800;
+    text-transform: uppercase;
+}
+
+.role-pill--customer {
+    background: rgba(0, 155, 209, 0.12);
+    color: var(--tertiary-color);
+}
+
+.role-pill--admin {
+    background: rgba(253, 101, 30, 0.14);
+    color: var(--secondary-color);
+}
+
+.cuenta-header-actions {
+    display: flex;
+    gap: 0.75rem;
+}
+
+.btn-admin-link,
+.btn-logout,
+.btn-save-profile,
+.btn-refresh,
+.btn-cancel-order {
+    border: none;
+    border-radius: 12px;
+    padding: 0.7rem 1.15rem;
+    font-family: var(--font-secondary);
+    font-weight: 700;
+    font-size: 0.9rem;
+    cursor: pointer;
+    transition: transform 0.2s ease, opacity 0.2s ease;
+}
+
+.btn-admin-link {
+    background: var(--primary-color);
+    color: var(--text-white);
+}
+
+.btn-logout {
+    background: #fff1f0;
+    color: #b42318;
+    border: 1px solid #ffccc7;
+}
+
+.cuenta-grid {
+    display: grid;
+    grid-template-columns: 0.9fr 1.3fr;
+    gap: 1.5rem;
+    align-items: start;
+}
+
+.cuenta-card {
+    background: var(--box-color);
+    border: 1px solid var(--border-color);
+    border-radius: 24px;
+    padding: 1.8rem;
+    box-shadow: 0 16px 36px rgba(14, 42, 71, 0.06);
+}
+
+.cuenta-card h2 {
+    font-family: var(--font-primary);
+    color: var(--primary-color);
+    font-size: 1.7rem;
+    margin-bottom: 0.35rem;
+}
+
+.card-desc {
+    color: var(--text-secondary);
+    font-size: 0.92rem;
+    margin-bottom: 1.25rem;
+}
+
+.cuenta-form {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+.cuenta-form label {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+}
+
+.cuenta-form span {
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: var(--primary-color);
+}
+
+.cuenta-form input {
+    padding: 0.8rem 1rem;
+    border-radius: 12px;
+    border: 1px solid var(--border-color);
+    font-family: var(--font-secondary);
+    background: var(--background-color);
+}
+
+.btn-save-profile {
+    background: linear-gradient(135deg, var(--secondary-color), #ff8d4d);
+    color: var(--text-white);
+    margin-top: 0.4rem;
+}
+
+.orders-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 1rem;
+}
+
+.btn-refresh {
+    background: var(--invisible-color);
+    color: var(--primary-color);
+    border: 1px solid var(--border-color);
+}
+
+.orders-list {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+.order-item-card {
+    border: 1px solid var(--border-color);
+    background: var(--background-color);
+    border-radius: 18px;
+    padding: 1.2rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.85rem;
+}
+
+.order-item-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.order-item-top strong {
+    display: block;
+    color: var(--primary-color);
+    font-size: 1.05rem;
+}
+
+.order-item-top small {
+    color: var(--text-tertiary);
+    font-size: 0.8rem;
+}
+
+.order-status {
+    padding: 0.35rem 0.8rem;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 800;
+    text-transform: uppercase;
+}
+
+.order-status--recibido {
+    background: rgba(0, 155, 209, 0.14);
+    color: #0077a3;
+}
+
+.order-status--en_preparacion {
+    background: rgba(253, 101, 30, 0.14);
+    color: #c94609;
+}
+
+.order-status--en_camino {
+    background: rgba(248, 184, 78, 0.22);
+    color: #9e6500;
+}
+
+.order-status--entregado {
+    background: rgba(44, 195, 107, 0.16);
+    color: #167a42;
+}
+
+.order-status--cancelado {
+    background: #fff1f0;
+    color: #b42318;
+}
+
+.order-lines {
+    list-style: none;
+    display: grid;
+    gap: 0.4rem;
+    border-top: 1px dashed var(--border-color);
+    border-bottom: 1px dashed var(--border-color);
+    padding: 0.75rem 0;
+}
+
+.order-lines li {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.92rem;
+    color: var(--text-secondary);
+}
+
+.order-item-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+    flex-wrap: wrap;
+}
+
+.order-item-footer small {
+    display: block;
+    color: var(--text-tertiary);
+    font-size: 0.82rem;
+}
+
+.order-item-footer strong {
+    color: var(--primary-color);
+    font-size: 1.05rem;
+}
+
+.btn-cancel-order {
+    background: #fff1f0;
+    color: #b42318;
+    border: 1px solid #ffccc7;
+    padding: 0.5rem 0.9rem;
+    font-size: 0.82rem;
+}
+
+.empty-state {
+    color: var(--text-secondary);
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    align-items: flex-start;
+    padding: 1rem 0;
+}
+
+@media (max-width: 920px) {
+    .cuenta-page {
+        width: 95%;
+    }
+
+    .cuenta-header {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+
+    .cuenta-grid {
+        grid-template-columns: 1fr;
+    }
+}
