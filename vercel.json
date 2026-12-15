@@ -1,0 +1,8 @@
+{
+  "rewrites": [
+    {
+      "source": "/api/:path*",
+      "destination": "https://proyecto-backend-l7gr.onrender.com/api/:path*"
+    }
+  ]
+}
