@@ -1,5 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { DatabaseService } from '../database/database.service';
+import { DatabaseService } from '../database/postgres-database.service';
 import { CreateReviewDto } from './dto/reviews.dto';
 
 interface ReviewRow {
@@ -17,11 +17,10 @@ interface ReviewRow {
 export class ReviewsService {
   constructor(private readonly dbService: DatabaseService) {}
 
-  getAll() {
-    const db = this.dbService.getConnection();
-    const rows = db
-      .prepare('SELECT * FROM reviews ORDER BY id DESC')
-      .all() as unknown as ReviewRow[];
+  async getAll() {
+    const rows = await this.dbService.query<ReviewRow>(
+      'SELECT * FROM reviews ORDER BY id DESC',
+    );
 
     const totalReviews = rows.length;
     const sumRatings = rows.reduce((acc, r) => acc + r.rating, 0);
@@ -46,27 +45,33 @@ export class ReviewsService {
     };
   }
 
-  create(userId: number, authorName: string, dto: CreateReviewDto) {
-    const db = this.dbService.getConnection();
-    const orderRow = db
-      .prepare(
-        `SELECT id FROM orders WHERE userId = ? AND status != 'CANCELADO' LIMIT 1`,
-      )
-      .get(userId) as { id: number } | undefined;
+  async create(userId: number, authorName: string, dto: CreateReviewDto) {
+    const orderRow = await this.dbService.queryOne<{ id: number }>(
+      `SELECT id FROM orders WHERE userId = ? AND status != 'CANCELADO' LIMIT 1`,
+      [userId],
+    );
 
     const verified = orderRow ? 1 : 0;
     const tag = (dto.tag || '').trim() || (verified ? 'Compra verificada' : 'Cliente Pingüi');
 
-    const res = db
-      .prepare(
-        `INSERT INTO reviews (userId, authorName, tag, rating, comment, verifiedPurchase)
-         VALUES (?, ?, ?, ?, ?, ?)`,
-      )
-      .run(userId, authorName, tag, dto.rating, dto.comment.trim(), verified);
+    const createdId = await this.dbService.queryOne<{ id: number }>(
+      `INSERT INTO reviews (userId, authorName, tag, rating, comment, verifiedPurchase)
+       VALUES (?, ?, ?, ?, ?, ?)
+       RETURNING id`,
+      [userId, authorName, tag, dto.rating, dto.comment.trim(), verified],
+    );
 
-    const created = db
-      .prepare('SELECT * FROM reviews WHERE id = ?')
-      .get(Number(res.lastInsertRowid)) as unknown as ReviewRow;
+    if (!createdId) {
+      throw new Error('PostgreSQL did not return the created review ID');
+    }
+
+    const created = await this.dbService.queryOne<ReviewRow>(
+      'SELECT * FROM reviews WHERE id = ?',
+      [createdId.id],
+    );
+    if (!created) {
+      throw new NotFoundException('Reseña creada no encontrada');
+    }
 
     return {
       ...created,
@@ -74,17 +79,17 @@ export class ReviewsService {
     };
   }
 
-  remove(id: number) {
-    const db = this.dbService.getConnection();
-    const existing = db
-      .prepare('SELECT id FROM reviews WHERE id = ?')
-      .get(id) as { id: number } | undefined;
+  async remove(id: number) {
+    const existing = await this.dbService.queryOne<{ id: number }>(
+      'SELECT id FROM reviews WHERE id = ?',
+      [id],
+    );
 
     if (!existing) {
       throw new NotFoundException('Reseña no encontrada');
     }
 
-    db.prepare('DELETE FROM reviews WHERE id = ?').run(id);
+    await this.dbService.execute('DELETE FROM reviews WHERE id = ?', [id]);
     return { deleted: true, id };
   }
 }

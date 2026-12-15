@@ -24,9 +24,6 @@ spec:
                 name: pingui-config
             - secretRef:
                 name: pingui-secrets
-          volumeMounts:
-            - name: sqlite-storage
-              mountPath: /app/data
           readinessProbe:
             httpGet:
               path: /api/health
@@ -39,10 +36,6 @@ spec:
               port: 3001
             initialDelaySeconds: 15
             periodSeconds: 20
-      volumes:
-        - name: sqlite-storage
-          persistentVolumeClaim:
-            claimName: pingui-sqlite-pvc
 ---
 apiVersion: v1
 kind: Service

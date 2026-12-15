@@ -4,7 +4,8 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { DatabaseService } from '../database/database.service';
+import { PoolClient } from 'pg';
+import { DatabaseService } from '../database/postgres-database.service';
 import {
   CreateOrderDto,
   OrderStatus,
@@ -73,11 +74,12 @@ interface OrderItemRow {
 export class OrdersService {
   constructor(private readonly dbService: DatabaseService) {}
 
-  private hydrateOrder(row: OrderRow) {
-    const db = this.dbService.getConnection();
-    const items = db
-      .prepare('SELECT * FROM order_items WHERE orderId = ? ORDER BY id ASC')
-      .all(row.id) as unknown as OrderItemRow[];
+  private async hydrateOrder(row: OrderRow, client?: PoolClient) {
+    const items = await this.dbService.query<OrderItemRow>(
+      'SELECT * FROM order_items WHERE orderId = ? ORDER BY id ASC',
+      [row.id],
+      client,
+    );
 
     return {
       ...row,
@@ -101,10 +103,8 @@ export class OrdersService {
     };
   }
 
-  create(dto: CreateOrderDto, userId: number | null) {
-    const db = this.dbService.getConnection();
-
-    return this.dbService.runInTransaction(() => {
+  async create(dto: CreateOrderDto, userId: number | null) {
+    return this.dbService.withTransaction(async (client) => {
       let subtotal = 0;
       const preparedItems: Array<{
         productId: number | null;
@@ -123,9 +123,11 @@ export class OrdersService {
         }
 
         if (reqItem.productId) {
-          const product = db
-            .prepare('SELECT id, name, price, stock, active FROM products WHERE id = ?')
-            .get(reqItem.productId) as unknown as ProductRow | undefined;
+          const product = await this.dbService.queryOne<ProductRow>(
+            'SELECT id, name, price, stock, active FROM products WHERE id = ? FOR UPDATE',
+            [reqItem.productId],
+            client,
+          );
 
           if (!product || product.active !== 1) {
             throw new NotFoundException(
@@ -139,9 +141,10 @@ export class OrdersService {
             );
           }
 
-          db.prepare('UPDATE products SET stock = stock - ? WHERE id = ?').run(
-            reqItem.quantity,
-            product.id,
+          await this.dbService.execute(
+            'UPDATE products SET stock = stock - ? WHERE id = ?',
+            [reqItem.quantity, product.id],
+            client,
           );
 
           const lineTotal = product.price * reqItem.quantity;
@@ -155,11 +158,11 @@ export class OrdersService {
             lineTotal,
           });
         } else if (reqItem.flavorId) {
-          const flavor = db
-            .prepare(
-              'SELECT id, name, unitPrice, available FROM flavors WHERE id = ?',
-            )
-            .get(reqItem.flavorId) as unknown as FlavorRow | undefined;
+          const flavor = await this.dbService.queryOne<FlavorRow>(
+            'SELECT id, name, unitPrice, available FROM flavors WHERE id = ?',
+            [reqItem.flavorId],
+            client,
+          );
 
           if (!flavor || flavor.available !== 1) {
             throw new NotFoundException(
@@ -185,9 +188,11 @@ export class OrdersService {
 
       if (dto.couponCode && dto.couponCode.trim().length > 0) {
         const normalized = dto.couponCode.trim().toUpperCase();
-        const coupon = db
-          .prepare('SELECT * FROM coupons WHERE code = ? AND active = 1')
-          .get(normalized) as unknown as CouponRow | undefined;
+        const coupon = await this.dbService.queryOne<CouponRow>(
+          'SELECT * FROM coupons WHERE code = ? AND active = 1',
+          [normalized],
+          client,
+        );
 
         if (!coupon) {
           throw new BadRequestException('Cupón no válido o expirado');
@@ -207,21 +212,30 @@ export class OrdersService {
         discountedSubtotal >= FREE_SHIPPING_THRESHOLD ? 0 : DELIVERY_FEE;
       const total = discountedSubtotal + deliveryFee;
 
-      const countRow = db
-        .prepare('SELECT COUNT(*) as count FROM orders')
-        .get() as { count: number };
+      await this.dbService.execute(
+        'SELECT pg_advisory_xact_lock(?)',
+        [73140291],
+        client,
+      );
+      const countRow = await this.dbService.queryOne<{ count: number }>(
+        'SELECT COUNT(*)::int as count FROM orders',
+        [],
+        client,
+      );
+      if (!countRow) {
+        throw new Error('Unable to count existing orders');
+      }
       const orderCode = `PNG-2026-${String(countRow.count + 1).padStart(4, '0')}`;
 
-      const insertOrder = db.prepare(`
+      const orderRes = await this.dbService.queryOne<{ id: number }>(`
         INSERT INTO orders (
           orderCode, userId, customerName, customerEmail, customerPhone,
           deliveryAddress, paymentMethod, notes, couponCode,
           subtotal, discountAmount, deliveryFee, total, status, estimatedMinutes
         )
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'RECIBIDO', 35)
-      `);
-
-      const orderRes = insertOrder.run(
+        RETURNING id
+      `, [
         orderCode,
         userId,
         dto.customerName.trim(),
@@ -235,48 +249,60 @@ export class OrdersService {
         discountAmount,
         deliveryFee,
         total,
-      );
+      ], client);
+      if (!orderRes) {
+        throw new Error('PostgreSQL did not return the created order ID');
+      }
 
-      const orderId = Number(orderRes.lastInsertRowid);
-      const insertItem = db.prepare(`
+      const orderId = orderRes.id;
+      const insertItem = `
         INSERT INTO order_items (orderId, productId, productName, unitPrice, quantity, selectedFlavorsJson, lineTotal)
         VALUES (?, ?, ?, ?, ?, ?, ?)
-      `);
+      `;
 
       for (const item of preparedItems) {
-        insertItem.run(
-          orderId,
-          item.productId,
-          item.productName,
-          item.unitPrice,
-          item.quantity,
-          JSON.stringify(item.selectedFlavors),
-          item.lineTotal,
+        await this.dbService.execute(
+          insertItem,
+          [
+            orderId,
+            item.productId,
+            item.productName,
+            item.unitPrice,
+            item.quantity,
+            JSON.stringify(item.selectedFlavors),
+            item.lineTotal,
+          ],
+          client,
         );
       }
 
-      const created = db
-        .prepare('SELECT * FROM orders WHERE id = ?')
-        .get(orderId) as unknown as OrderRow;
+      const created = await this.dbService.queryOne<OrderRow>(
+        'SELECT * FROM orders WHERE id = ?',
+        [orderId],
+        client,
+      );
+      if (!created) {
+        throw new Error('Created order could not be loaded');
+      }
 
-      return this.hydrateOrder(created);
+      return this.hydrateOrder(created, client);
     });
   }
 
-  getByUser(userId: number) {
-    const db = this.dbService.getConnection();
-    const rows = db
-      .prepare('SELECT * FROM orders WHERE userId = ? ORDER BY id DESC')
-      .all(userId) as unknown as OrderRow[];
+  async getByUser(userId: number) {
+    const rows = await this.dbService.query<OrderRow>(
+      'SELECT * FROM orders WHERE userId = ? ORDER BY id DESC',
+      [userId],
+    );
 
-    return rows.map((row) => this.hydrateOrder(row));
+    return Promise.all(rows.map((row) => this.hydrateOrder(row)));
   }
 
-  trackByCode(orderCode: string) {
-    const db = this.dbService.getConnection();
-    const row = db
-      .prepare('SELECT * FROM orders WHERE UPPER(orderCode) = UPPER(?)')
-      .get(orderCode.trim()) as unknown as OrderRow | undefined;
+  async trackByCode(orderCode: string) {
+    const row = await this.dbService.queryOne<OrderRow>(
+      'SELECT * FROM orders WHERE UPPER(orderCode) = UPPER(?)',
+      [orderCode.trim()],
+    );
 
     if (!row) {
       throw new NotFoundException(
@@ -284,7 +310,7 @@ export class OrdersService {
       );
     }
 
-    const hydrated = this.hydrateOrder(row);
+    const hydrated = await this.hydrateOrder(row);
     return {
       id: hydrated.id,
       orderCode: hydrated.orderCode,
@@ -302,13 +328,12 @@ export class OrdersService {
     };
   }
 
-  getAllAdmin() {
-    const db = this.dbService.getConnection();
-    const rows = db
-      .prepare('SELECT * FROM orders ORDER BY id DESC')
-      .all() as unknown as OrderRow[];
+  async getAllAdmin() {
+    const rows = await this.dbService.query<OrderRow>(
+      'SELECT * FROM orders ORDER BY id DESC',
+    );
 
-    const orders = rows.map((row) => this.hydrateOrder(row));
+    const orders = await Promise.all(rows.map((row) => this.hydrateOrder(row)));
     const activeOrders = orders.filter((o) => o.status !== 'CANCELADO');
     const totalRevenue = activeOrders.reduce((acc, o) => acc + o.total, 0);
     const pendingCount = orders.filter(
@@ -337,33 +362,37 @@ export class OrdersService {
       paymentMap.set(o.paymentMethod, curr);
     });
 
-    const catRows = db
-      .prepare(
-        `SELECT COALESCE(p.category, 'SABORES') as category,
-                SUM(oi.quantity) as units,
-                SUM(oi.lineTotal) as revenue
-         FROM order_items oi
-         JOIN orders o ON o.id = oi.orderId
-         LEFT JOIN products p ON p.id = oi.productId
-         WHERE o.status != 'CANCELADO'
-         GROUP BY COALESCE(p.category, 'SABORES')
-         ORDER BY revenue DESC`,
-      )
-      .all() as Array<{ category: string; units: number; revenue: number }>;
+    const catRows = await this.dbService.query<{
+      category: string;
+      units: number;
+      revenue: number;
+    }>(`
+      SELECT COALESCE(p.category, 'SABORES') as category,
+             SUM(oi.quantity) as units,
+             SUM(oi.lineTotal) as revenue
+      FROM order_items oi
+      JOIN orders o ON o.id = oi.orderId
+      LEFT JOIN products p ON p.id = oi.productId
+      WHERE o.status != 'CANCELADO'
+      GROUP BY COALESCE(p.category, 'SABORES')
+      ORDER BY revenue DESC
+    `);
 
-    const topProductRows = db
-      .prepare(
-        `SELECT oi.productName as name,
-                SUM(oi.quantity) as units,
-                SUM(oi.lineTotal) as revenue
-         FROM order_items oi
-         JOIN orders o ON o.id = oi.orderId
-         WHERE o.status != 'CANCELADO'
-         GROUP BY oi.productName
-         ORDER BY units DESC, revenue DESC
-         LIMIT 6`,
-      )
-      .all() as Array<{ name: string; units: number; revenue: number }>;
+    const topProductRows = await this.dbService.query<{
+      name: string;
+      units: number;
+      revenue: number;
+    }>(`
+      SELECT oi.productName as name,
+             SUM(oi.quantity) as units,
+             SUM(oi.lineTotal) as revenue
+      FROM order_items oi
+      JOIN orders o ON o.id = oi.orderId
+      WHERE o.status != 'CANCELADO'
+      GROUP BY oi.productName
+      ORDER BY units DESC, revenue DESC
+      LIMIT 6
+    `);
 
     return {
       orders,
@@ -399,17 +428,16 @@ export class OrdersService {
   }
 
   async generateSalesReportPdf(): Promise<Buffer> {
-    const { orders, metrics } = this.getAllAdmin();
-    const db = this.dbService.getConnection();
-    const products = db
-      .prepare('SELECT name, category, price, stock, active FROM products ORDER BY id ASC')
-      .all() as Array<{
+    const { orders, metrics } = await this.getAllAdmin();
+    const products = await this.dbService.query<{
       name: string;
       category: string;
       price: number;
       stock: number;
       active: number;
-    }>;
+    }>(
+      'SELECT name, category, price, stock, active FROM products ORDER BY id ASC',
+    );
 
     return buildSalesReportPdf({
       orders,
@@ -422,10 +450,10 @@ export class OrdersService {
     orderId: number,
     requester: { sub: number; role: 'CUSTOMER' | 'ADMIN' },
   ): Promise<Buffer> {
-    const db = this.dbService.getConnection();
-    const row = db
-      .prepare('SELECT * FROM orders WHERE id = ?')
-      .get(orderId) as unknown as OrderRow | undefined;
+    const row = await this.dbService.queryOne<OrderRow>(
+      'SELECT * FROM orders WHERE id = ?',
+      [orderId],
+    );
 
     if (!row) {
       throw new NotFoundException('Pedido no encontrado');
@@ -434,17 +462,17 @@ export class OrdersService {
       throw new ForbiddenException('No tienes acceso a este comprobante');
     }
 
-    const hydrated = this.hydrateOrder(row);
+    const hydrated = await this.hydrateOrder(row);
     return buildOrderReceiptPdf(hydrated);
   }
 
   updateStatus(orderId: number, dto: UpdateOrderStatusDto) {
-    const db = this.dbService.getConnection();
-
-    return this.dbService.runInTransaction(() => {
-      const current = db
-        .prepare('SELECT * FROM orders WHERE id = ?')
-        .get(orderId) as unknown as OrderRow | undefined;
+    return this.dbService.withTransaction(async (client) => {
+      const current = await this.dbService.queryOne<OrderRow>(
+        'SELECT * FROM orders WHERE id = ? FOR UPDATE',
+        [orderId],
+        client,
+      );
 
       if (!current) {
         throw new NotFoundException('Pedido no encontrado');
@@ -457,7 +485,7 @@ export class OrdersService {
       }
 
       if (dto.status === 'CANCELADO' && current.status !== 'CANCELADO') {
-        this.restoreStockForOrder(orderId);
+        await this.restoreStockForOrder(orderId, client);
       }
 
       const estimated =
@@ -467,25 +495,32 @@ export class OrdersService {
             ? 0
             : current.estimatedMinutes;
 
-      db.prepare(
-        `UPDATE orders SET status = ?, estimatedMinutes = ?, updatedAt = datetime('now') WHERE id = ?`,
-      ).run(dto.status, estimated, orderId);
+      await this.dbService.execute(
+        `UPDATE orders SET status = ?, estimatedMinutes = ?, updatedAt = CURRENT_TIMESTAMP::text WHERE id = ?`,
+        [dto.status, estimated, orderId],
+        client,
+      );
 
-      const updated = db
-        .prepare('SELECT * FROM orders WHERE id = ?')
-        .get(orderId) as unknown as OrderRow;
+      const updated = await this.dbService.queryOne<OrderRow>(
+        'SELECT * FROM orders WHERE id = ?',
+        [orderId],
+        client,
+      );
+      if (!updated) {
+        throw new NotFoundException('Pedido actualizado no encontrado');
+      }
 
-      return this.hydrateOrder(updated);
+      return this.hydrateOrder(updated, client);
     });
   }
 
   cancelByCustomer(orderId: number, userId: number) {
-    const db = this.dbService.getConnection();
-
-    return this.dbService.runInTransaction(() => {
-      const current = db
-        .prepare('SELECT * FROM orders WHERE id = ?')
-        .get(orderId) as unknown as OrderRow | undefined;
+    return this.dbService.withTransaction(async (client) => {
+      const current = await this.dbService.queryOne<OrderRow>(
+        'SELECT * FROM orders WHERE id = ? FOR UPDATE',
+        [orderId],
+        client,
+      );
 
       if (!current) {
         throw new NotFoundException('Pedido no encontrado');
@@ -499,32 +534,47 @@ export class OrdersService {
         );
       }
 
-      this.restoreStockForOrder(orderId);
+      await this.restoreStockForOrder(orderId, client);
 
-      db.prepare(
-        `UPDATE orders SET status = 'CANCELADO', estimatedMinutes = 0, updatedAt = datetime('now') WHERE id = ?`,
-      ).run(orderId);
+      await this.dbService.execute(
+        `UPDATE orders SET status = 'CANCELADO', estimatedMinutes = 0, updatedAt = CURRENT_TIMESTAMP::text WHERE id = ?`,
+        [orderId],
+        client,
+      );
 
-      const updated = db
-        .prepare('SELECT * FROM orders WHERE id = ?')
-        .get(orderId) as unknown as OrderRow;
+      const updated = await this.dbService.queryOne<OrderRow>(
+        'SELECT * FROM orders WHERE id = ?',
+        [orderId],
+        client,
+      );
+      if (!updated) {
+        throw new NotFoundException('Pedido actualizado no encontrado');
+      }
 
-      return this.hydrateOrder(updated);
+      return this.hydrateOrder(updated, client);
     });
   }
 
-  private restoreStockForOrder(orderId: number): void {
-    const db = this.dbService.getConnection();
-    const items = db
-      .prepare('SELECT productId, quantity FROM order_items WHERE orderId = ?')
-      .all(orderId) as Array<{ productId: number | null; quantity: number }>;
-
-    const restoreStmt = db.prepare(
-      'UPDATE products SET stock = stock + ? WHERE id = ?',
+  private async restoreStockForOrder(
+    orderId: number,
+    client: PoolClient,
+  ): Promise<void> {
+    const items = await this.dbService.query<{
+      productId: number | null;
+      quantity: number;
+    }>(
+      'SELECT productId, quantity FROM order_items WHERE orderId = ?',
+      [orderId],
+      client,
     );
+
     for (const item of items) {
       if (item.productId) {
-        restoreStmt.run(item.quantity, item.productId);
+        await this.dbService.execute(
+          'UPDATE products SET stock = stock + ? WHERE id = ?',
+          [item.quantity, item.productId],
+          client,
+        );
       }
     }
   }

@@ -1,8 +1,10 @@
+import 'dotenv/config';
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
+import * as bcrypt from 'bcryptjs';
 import * as request from 'supertest';
 import { AppModule } from './app.module';
-import { DatabaseService } from './database/database.service';
+import { DatabaseService } from './database/postgres-database.service';
 
 describe('Pingüi Comidas API (Integration)', () => {
   let app: INestApplication;
@@ -14,15 +16,34 @@ describe('Pingüi Comidas API (Integration)', () => {
     const res = await request(app.getHttpServer())
       .get('/api/auth/captcha')
       .expect(200);
-    const row = dbService
-      .getConnection()
-      .prepare('SELECT answer FROM captchas WHERE id = ?')
-      .get(res.body.captchaId) as { answer: string };
+    const row = await dbService.queryOne<{ answer: string }>(
+      'SELECT answer FROM captchas WHERE id = ?',
+      [res.body.captchaId],
+    );
+    if (!row) {
+      throw new Error('CAPTCHA was not stored in PostgreSQL');
+    }
     return { captchaId: res.body.captchaId, captchaAnswer: row.answer };
   }
 
   beforeAll(async () => {
-    process.env.DB_PATH = ':memory:';
+    const testDatabaseUrl =
+      process.env.TEST_DATABASE_URL ||
+      'postgresql://postgres@127.0.0.1:5433/pingui_test';
+    const parsedTestDatabaseUrl = new URL(testDatabaseUrl);
+    if (
+      !['localhost', '127.0.0.1', '::1'].includes(
+        parsedTestDatabaseUrl.hostname,
+      ) ||
+      !parsedTestDatabaseUrl.pathname.endsWith('_test')
+    ) {
+      throw new Error(
+        'TEST_DATABASE_URL must point to a local database whose name ends with _test',
+      );
+    }
+    process.env.DATABASE_URL = testDatabaseUrl;
+    process.env.DATABASE_URL_UNPOOLED = testDatabaseUrl;
+    process.env.NODE_ENV = 'test';
     process.env.LOGIN_LOCK_SECONDS = '60';
     const moduleRef = await Test.createTestingModule({
       imports: [AppModule],
@@ -39,11 +60,65 @@ describe('Pingüi Comidas API (Integration)', () => {
     );
     await app.init();
     dbService = app.get(DatabaseService);
+    await dbService.execute(
+      `TRUNCATE access_logs, password_resets, captchas, reviews, order_items,
+       orders, coupons, flavors, products, users RESTART IDENTITY CASCADE`,
+    );
+    await seedTestData();
   });
 
   afterAll(async () => {
     await app.close();
   });
+
+  async function seedTestData(): Promise<void> {
+    await dbService.execute(
+      `INSERT INTO users (name, email, passwordHash, role)
+       VALUES (?, ?, ?, 'ADMIN')`,
+      [
+        'Test Admin',
+        'admin@pinguicomidas.com',
+        bcrypt.hashSync('AdminPingui123!', 10),
+      ],
+    );
+
+    const products = [
+      ['bocadillo-crunch', 'Bocadillo Crunch', 'SALADO', 15],
+      ['box-pingui', 'Box Pingüi', 'COMBO', 65],
+      ['dulce-tentacion', 'Dulce Tentación', 'DULCE', 12],
+      ['chef-del-dia', 'Chef del Día', 'ESPECIAL', 18],
+      ['combo-clasico', 'Combo Clásico', 'COMBO', 28],
+      ['combo-familiar', 'Combo Familiar', 'COMBO', 78],
+    ];
+    for (const [slug, name, category, price] of products) {
+      await dbService.execute(
+        `INSERT INTO products
+         (slug, name, category, tag, badge, price, description, emoji, accent,
+          imageUrl, featuresJson, featured, stock)
+         VALUES (?, ?, ?, ?, '', ?, 'Producto de prueba', '🥐', 'orange',
+                 '/images/products/test.jpg', '[]', 1, 40)`,
+        [slug, name, category, category, price],
+      );
+    }
+
+    for (const [groupKey, groupTitle] of [
+      ['salados', 'Salados'],
+      ['dulces', 'Dulces'],
+      ['especiales', 'Especiales'],
+    ]) {
+      await dbService.execute(
+        `INSERT INTO flavors
+         (groupKey, groupTitle, groupSubtitle, name, description, unitPrice)
+         VALUES (?, ?, 'Opciones de prueba', ?, 'Sabor de prueba', 12)`,
+        [groupKey, groupTitle, `${groupTitle} de prueba`],
+      );
+    }
+
+    await dbService.execute(
+      `INSERT INTO coupons (code, discountPercent, minSubtotal, description)
+       VALUES ('PINGUI10', 10, 50, 'Cupón de prueba')`,
+    );
+  }
 
   it('GET /api/health returns ok', async () => {
     const res = await request(app.getHttpServer()).get('/api/health').expect(200);

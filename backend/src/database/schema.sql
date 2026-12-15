@@ -1,0 +1,124 @@
+CREATE TABLE IF NOT EXISTS users (
+  id SERIAL PRIMARY KEY,
+  name TEXT NOT NULL,
+  email TEXT NOT NULL UNIQUE,
+  passwordHash TEXT NOT NULL,
+  phone TEXT NOT NULL DEFAULT '',
+  defaultAddress TEXT NOT NULL DEFAULT '',
+  role TEXT NOT NULL DEFAULT 'CUSTOMER' CHECK (role IN ('CUSTOMER', 'ADMIN')),
+  failedLoginAttempts INTEGER NOT NULL DEFAULT 0,
+  lockedUntil TEXT NULL,
+  createdAt TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP::text)
+);
+
+CREATE TABLE IF NOT EXISTS products (
+  id SERIAL PRIMARY KEY,
+  slug TEXT NOT NULL UNIQUE,
+  name TEXT NOT NULL,
+  category TEXT NOT NULL CHECK (category IN ('SALADO', 'DULCE', 'ESPECIAL', 'COMBO')),
+  tag TEXT NOT NULL,
+  badge TEXT NOT NULL DEFAULT '',
+  price INTEGER NOT NULL CHECK (price >= 0),
+  description TEXT NOT NULL,
+  emoji TEXT NOT NULL DEFAULT '🥐',
+  accent TEXT NOT NULL DEFAULT 'orange',
+  imageUrl TEXT NOT NULL DEFAULT '',
+  featuresJson TEXT NOT NULL DEFAULT '[]',
+  featured INTEGER NOT NULL DEFAULT 0,
+  stock INTEGER NOT NULL DEFAULT 25,
+  active INTEGER NOT NULL DEFAULT 1,
+  createdAt TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP::text)
+);
+
+CREATE TABLE IF NOT EXISTS flavors (
+  id SERIAL PRIMARY KEY,
+  groupKey TEXT NOT NULL CHECK (groupKey IN ('salados', 'dulces', 'especiales')),
+  groupTitle TEXT NOT NULL,
+  groupSubtitle TEXT NOT NULL,
+  name TEXT NOT NULL UNIQUE,
+  description TEXT NOT NULL,
+  unitPrice INTEGER NOT NULL DEFAULT 12,
+  available INTEGER NOT NULL DEFAULT 1
+);
+
+CREATE TABLE IF NOT EXISTS coupons (
+  code TEXT PRIMARY KEY,
+  discountPercent INTEGER NOT NULL CHECK (discountPercent > 0 AND discountPercent <= 80),
+  minSubtotal INTEGER NOT NULL DEFAULT 0,
+  description TEXT NOT NULL,
+  active INTEGER NOT NULL DEFAULT 1
+);
+
+CREATE TABLE IF NOT EXISTS orders (
+  id SERIAL PRIMARY KEY,
+  orderCode TEXT NOT NULL UNIQUE,
+  userId INTEGER NULL REFERENCES users(id) ON DELETE SET NULL,
+  customerName TEXT NOT NULL,
+  customerEmail TEXT NOT NULL,
+  customerPhone TEXT NOT NULL,
+  deliveryAddress TEXT NOT NULL,
+  paymentMethod TEXT NOT NULL CHECK (paymentMethod IN ('EFECTIVO', 'QR', 'TARJETA')),
+  notes TEXT NOT NULL DEFAULT '',
+  couponCode TEXT NULL,
+  subtotal INTEGER NOT NULL,
+  discountAmount INTEGER NOT NULL DEFAULT 0,
+  deliveryFee INTEGER NOT NULL DEFAULT 0,
+  total INTEGER NOT NULL,
+  status TEXT NOT NULL DEFAULT 'RECIBIDO' CHECK (status IN ('RECIBIDO', 'EN_PREPARACION', 'EN_CAMINO', 'ENTREGADO', 'CANCELADO')),
+  estimatedMinutes INTEGER NOT NULL DEFAULT 35,
+  createdAt TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP::text),
+  updatedAt TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP::text)
+);
+
+CREATE TABLE IF NOT EXISTS order_items (
+  id SERIAL PRIMARY KEY,
+  orderId INTEGER NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+  productId INTEGER NULL REFERENCES products(id) ON DELETE SET NULL,
+  productName TEXT NOT NULL,
+  unitPrice INTEGER NOT NULL,
+  quantity INTEGER NOT NULL CHECK (quantity > 0),
+  selectedFlavorsJson TEXT NOT NULL DEFAULT '[]',
+  lineTotal INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS reviews (
+  id SERIAL PRIMARY KEY,
+  userId INTEGER NULL REFERENCES users(id) ON DELETE SET NULL,
+  authorName TEXT NOT NULL,
+  tag TEXT NOT NULL DEFAULT 'Cliente verificado',
+  rating INTEGER NOT NULL CHECK (rating >= 1 AND rating <= 5),
+  comment TEXT NOT NULL,
+  verifiedPurchase INTEGER NOT NULL DEFAULT 0,
+  createdAt TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP::text)
+);
+
+CREATE TABLE IF NOT EXISTS captchas (
+  id TEXT PRIMARY KEY,
+  answer TEXT NOT NULL,
+  expiresAt DOUBLE PRECISION NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS password_resets (
+  id SERIAL PRIMARY KEY,
+  userId INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  code TEXT NOT NULL,
+  expiresAt DOUBLE PRECISION NOT NULL,
+  used INTEGER NOT NULL DEFAULT 0,
+  createdAt TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP::text)
+);
+
+CREATE TABLE IF NOT EXISTS access_logs (
+  id SERIAL PRIMARY KEY,
+  userId INTEGER NULL REFERENCES users(id) ON DELETE SET NULL,
+  userEmail TEXT NOT NULL,
+  userName TEXT NOT NULL,
+  ip TEXT NOT NULL,
+  event TEXT NOT NULL CHECK (event IN ('INGRESO', 'SALIDA', 'INTENTO_FALLIDO', 'BLOQUEO')),
+  browser TEXT NOT NULL,
+  userAgent TEXT NOT NULL DEFAULT '',
+  createdAt TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP::text)
+);
+
+CREATE INDEX IF NOT EXISTS orders_user_id_idx ON orders (userId);
+CREATE INDEX IF NOT EXISTS order_items_order_id_idx ON order_items (orderId);
+CREATE INDEX IF NOT EXISTS access_logs_created_at_idx ON access_logs (createdAt DESC);

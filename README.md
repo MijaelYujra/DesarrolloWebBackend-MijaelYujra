@@ -32,6 +32,8 @@ Muchas personas desean consumir comida sabrosa y rápida, pero no siempre encuen
 - Vite
 - React Router DOM
 - CSS personalizado para diseño y estilos visuales
+- NestJS
+- PostgreSQL en Neon
 
 ## Estructura del proyecto
 
@@ -48,6 +50,47 @@ Muchas personas desean consumir comida sabrosa y rápida, pero no siempre encuen
 npm install
 npm run dev
 ```
+
+### Backend y PostgreSQL
+
+El backend usa PostgreSQL mediante `DATABASE_URL`. En Neon, utiliza la URL
+pooled para el tráfico normal de la aplicación y `DATABASE_URL_UNPOOLED` para
+la transferencia inicial de datos.
+
+1. Copia `backend/.env.example` como `backend/.env`.
+2. Vincula el proyecto Neon y guarda sus URLs localmente, sin subir el archivo:
+
+   ```bash
+   neon link --project-id <PROJECT_ID> --yes --no-env-pull --no-config
+   neon env pull --env DATABASE_URL --env DATABASE_URL_UNPOOLED --file backend/.env
+   ```
+
+3. Antes de transferir datos, detén la instancia SQLite que los esté modificando
+   y haz una copia de seguridad del archivo fuente. Por defecto, la herramienta
+   usa `backend/data/pingui.db`; para otro archivo, define `SQLITE_PATH`.
+4. El destino Neon debe tener las tablas vacías. Ejecuta:
+
+   ```bash
+   npm --prefix backend run db:migrate:sqlite
+   ```
+
+   La herramienta conserva IDs, hashes de contraseñas y relaciones, y compara
+   el número de filas por tabla. Si encuentra registros en el destino, se niega
+   a mezclarlos o sobrescribirlos. No elimines la copia SQLite hasta verificar
+   los datos y la aplicación.
+
+`backend/.env` contiene credenciales y está excluido de Git. Configura
+`DATABASE_URL` también como variable secreta en el entorno de despliegue. Las
+pruebas de integración usan una base local cuyo nombre termina en `_test`; no
+apuntes `TEST_DATABASE_URL` a una base de producción.
+
+### Kubernetes
+
+El backend ya no necesita un volumen para SQLite. Antes de aplicar
+`k8s/secret-configmap.yaml`, reemplaza en el recurso Secret los valores de
+ejemplo de `DATABASE_URL`, `DATABASE_URL_UNPOOLED` y `JWT_SECRET`. No guardes
+credenciales reales en Git. Después, aplica los manifiestos de `k8s/` y
+actualiza el Deployment si cambiaste la imagen del backend.
 
 ## Preguntas de defensa que puede responder
 

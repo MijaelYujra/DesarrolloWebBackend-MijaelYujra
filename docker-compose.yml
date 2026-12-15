@@ -4,16 +4,15 @@ services:
       context: ./backend
       dockerfile: Dockerfile
     container_name: pingui-backend
+    env_file:
+      - ./backend/.env
     ports:
       - "3001:3001"
     environment:
       NODE_ENV: production
       PORT: 3001
-      DB_PATH: /app/data/pingui.db
       JWT_SECRET: ${JWT_SECRET:-pingui-comidas-docker-secret-2026}
       LOGIN_LOCK_SECONDS: 120
-    volumes:
-      - pingui_sqlite_data:/app/data
     restart: unless-stopped
 
   frontend:
@@ -26,6 +25,3 @@ services:
     depends_on:
       - backend
     restart: unless-stopped
-
-volumes:
-  pingui_sqlite_data:

@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { CatalogService, ProductRecord } from '../catalog/catalog.service';
-import { DatabaseService } from '../database/database.service';
+import { DatabaseService } from '../database/postgres-database.service';
 
 export interface AssistantAction {
   type: 'ADD_PRODUCT' | 'NAVIGATE';
@@ -16,36 +16,30 @@ export class AssistantService {
     private readonly dbService: DatabaseService,
   ) {}
 
-  reply(rawMessage: string): {
+  async reply(rawMessage: string): Promise<{
     reply: string;
     suggestions: string[];
     actions: AssistantAction[];
-  } {
+  }> {
     const msg = rawMessage.trim().toLowerCase();
-    const products = this.catalogService.getProducts();
-    const coupons = this.catalogService.getPublicCoupons() as Array<{
-      code: string;
-      discountPercent: number;
-      minSubtotal: number;
-    }>;
+    const [products, coupons] = await Promise.all([
+      this.catalogService.getProducts(),
+      this.catalogService.getPublicCoupons(),
+    ]);
 
     // 1. Order tracking detection (e.g. PNG-2026-0001)
     const codeMatch = rawMessage.toUpperCase().match(/PNG-\d{4}-\d{4}/);
     if (codeMatch) {
       const code = codeMatch[0];
-      const db = this.dbService.getConnection();
-      const order = db
-        .prepare(
-          'SELECT orderCode, status, estimatedMinutes, total FROM orders WHERE UPPER(orderCode) = ?',
-        )
-        .get(code) as
-        | {
-            orderCode: string;
-            status: string;
-            estimatedMinutes: number;
-            total: number;
-          }
-        | undefined;
+      const order = await this.dbService.queryOne<{
+        orderCode: string;
+        status: string;
+        estimatedMinutes: number;
+        total: number;
+      }>(
+        'SELECT orderCode, status, estimatedMinutes, total FROM orders WHERE UPPER(orderCode) = ?',
+        [code],
+      );
 
       if (order) {
         return {

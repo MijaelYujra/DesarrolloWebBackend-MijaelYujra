@@ -10,7 +10,7 @@ import {
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcryptjs';
 import * as crypto from 'crypto';
-import { DatabaseService } from '../database/database.service';
+import { DatabaseService } from '../database/postgres-database.service';
 import {
   ForgotPasswordDto,
   LoginDto,
@@ -113,25 +113,32 @@ export class AuthService {
     ip: string;
     event: 'INGRESO' | 'SALIDA' | 'INTENTO_FALLIDO' | 'BLOQUEO';
     userAgent: string;
-  }): void {
-    const db = this.dbService.getConnection();
-    db.prepare(
-      `INSERT INTO access_logs (userId, userEmail, userName, ip, event, browser, userAgent)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
-    ).run(
-      params.userId,
-      params.userEmail,
-      params.userName,
-      params.ip || '127.0.0.1',
-      params.event,
-      this.parseBrowser(params.userAgent),
-      params.userAgent || '',
-    );
+  }): Promise<void> {
+    return this.dbService
+      .execute(
+        `INSERT INTO access_logs (userId, userEmail, userName, ip, event, browser, userAgent)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        [
+          params.userId,
+          params.userEmail,
+          params.userName,
+          params.ip || '127.0.0.1',
+          params.event,
+          this.parseBrowser(params.userAgent),
+          params.userAgent || '',
+        ],
+      )
+      .then(() => undefined);
   }
 
-  generateCaptcha(): { captchaId: string; dataUrl: string; expiresInSeconds: number } {
-    const db = this.dbService.getConnection();
-    db.prepare('DELETE FROM captchas WHERE expiresAt < ?').run(Date.now());
+  async generateCaptcha(): Promise<{
+    captchaId: string;
+    dataUrl: string;
+    expiresInSeconds: number;
+  }> {
+    await this.dbService.execute('DELETE FROM captchas WHERE expiresAt < ?', [
+      Date.now(),
+    ]);
 
     const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
     let answer = '';
@@ -142,9 +149,10 @@ export class AuthService {
     const captchaId = crypto.randomUUID();
     const expiresAt = Date.now() + 5 * 60 * 1000;
 
-    db.prepare(
+    await this.dbService.execute(
       'INSERT INTO captchas (id, answer, expiresAt) VALUES (?, ?, ?)',
-    ).run(captchaId, answer, expiresAt);
+      [captchaId, answer, expiresAt],
+    );
 
     const colors = ['#0e2a47', '#fd651e', '#009bd1', '#133d5d', '#b42318'];
     const charsSvg = answer
@@ -187,16 +195,22 @@ export class AuthService {
     };
   }
 
-  private verifyCaptcha(captchaId: string, captchaAnswer: string): void {
-    const db = this.dbService.getConnection();
-    const row = db
-      .prepare('SELECT id, answer, expiresAt FROM captchas WHERE id = ?')
-      .get(captchaId.trim()) as
-      | { id: string; answer: string; expiresAt: number }
-      | undefined;
+  private async verifyCaptcha(
+    captchaId: string,
+    captchaAnswer: string,
+  ): Promise<void> {
+    const row = await this.dbService.queryOne<{
+      id: string;
+      answer: string;
+      expiresAt: number;
+    }>('SELECT id, answer, expiresAt FROM captchas WHERE id = ?', [
+      captchaId.trim(),
+    ]);
 
     if (row) {
-      db.prepare('DELETE FROM captchas WHERE id = ?').run(row.id);
+      await this.dbService.execute('DELETE FROM captchas WHERE id = ?', [
+        row.id,
+      ]);
     }
 
     if (!row || row.expiresAt < Date.now()) {
@@ -210,52 +224,59 @@ export class AuthService {
     }
   }
 
-  register(
+  async register(
     dto: RegisterDto,
     meta: ClientMeta = { ip: '127.0.0.1', userAgent: '' },
-  ): {
+  ): Promise<{
     accessToken: string;
     user: SafeUser;
     passwordStrength: ReturnType<typeof evaluatePasswordStrength>;
-  } {
-    this.verifyCaptcha(dto.captchaId, dto.captchaAnswer);
+  }> {
+    await this.verifyCaptcha(dto.captchaId, dto.captchaAnswer);
 
     const strength = evaluatePasswordStrength(dto.password);
     if (strength.level === 'DEBIL') {
       throw new BadRequestException(strength.message);
     }
 
-    const db = this.dbService.getConnection();
     const normalizedEmail = dto.email.trim().toLowerCase();
 
-    const existing = db
-      .prepare('SELECT id FROM users WHERE email = ?')
-      .get(normalizedEmail) as { id: number } | undefined;
+    const existing = await this.dbService.queryOne<{ id: number }>(
+      'SELECT id FROM users WHERE email = ?',
+      [normalizedEmail],
+    );
 
     if (existing) {
       throw new ConflictException('Ya existe una cuenta con este correo');
     }
 
     const passwordHash = bcrypt.hashSync(dto.password, 10);
-    const result = db
-      .prepare(
-        `INSERT INTO users (name, email, passwordHash, phone, defaultAddress, role)
-         VALUES (?, ?, ?, ?, ?, 'CUSTOMER')`,
-      )
-      .run(
+    const created = await this.dbService.queryOne<{ id: number }>(
+      `INSERT INTO users (name, email, passwordHash, phone, defaultAddress, role)
+       VALUES (?, ?, ?, ?, ?, 'CUSTOMER')
+       RETURNING id`,
+      [
         dto.name.trim(),
         normalizedEmail,
         passwordHash,
         (dto.phone || '').trim(),
         (dto.defaultAddress || '').trim(),
-      );
+      ],
+    );
+    if (!created) {
+      throw new Error('PostgreSQL did not return the registered user ID');
+    }
 
-    const created = db
-      .prepare('SELECT * FROM users WHERE id = ?')
-      .get(Number(result.lastInsertRowid)) as unknown as UserRow;
+    const createdUser = await this.dbService.queryOne<UserRow>(
+      'SELECT * FROM users WHERE id = ?',
+      [created.id],
+    );
+    if (!createdUser) {
+      throw new NotFoundException('Usuario registrado no encontrado');
+    }
 
-    const user = this.toSafeUser(created);
-    this.recordAccessLog({
+    const user = this.toSafeUser(createdUser);
+    await this.recordAccessLog({
       userId: user.id,
       userEmail: user.email,
       userName: user.name,
@@ -271,21 +292,21 @@ export class AuthService {
     };
   }
 
-  login(
+  async login(
     dto: LoginDto,
     meta: ClientMeta = { ip: '127.0.0.1', userAgent: '' },
-  ): { accessToken: string; user: SafeUser } {
-    this.verifyCaptcha(dto.captchaId, dto.captchaAnswer);
+  ): Promise<{ accessToken: string; user: SafeUser }> {
+    await this.verifyCaptcha(dto.captchaId, dto.captchaAnswer);
 
-    const db = this.dbService.getConnection();
     const normalizedEmail = dto.email.trim().toLowerCase();
 
-    const row = db
-      .prepare('SELECT * FROM users WHERE email = ?')
-      .get(normalizedEmail) as unknown as UserRow | undefined;
+    const row = await this.dbService.queryOne<UserRow>(
+      'SELECT * FROM users WHERE email = ?',
+      [normalizedEmail],
+    );
 
     if (!row) {
-      this.recordAccessLog({
+      await this.recordAccessLog({
         userId: null,
         userEmail: normalizedEmail,
         userName: 'Usuario desconocido',
@@ -301,7 +322,7 @@ export class AuthService {
       const now = Date.now();
       if (now < lockedUntilMs) {
         const remainingSeconds = Math.ceil((lockedUntilMs - now) / 1000);
-        this.recordAccessLog({
+        await this.recordAccessLog({
           userId: row.id,
           userEmail: row.email,
           userName: row.name,
@@ -320,9 +341,10 @@ export class AuthService {
         );
       }
 
-      db.prepare(
+      await this.dbService.execute(
         'UPDATE users SET failedLoginAttempts = 0, lockedUntil = NULL WHERE id = ?',
-      ).run(row.id);
+        [row.id],
+      );
       row.failedLoginAttempts = 0;
       row.lockedUntil = null;
     }
@@ -336,11 +358,12 @@ export class AuthService {
           Date.now() + lockSeconds * 1000,
         ).toISOString();
 
-        db.prepare(
+        await this.dbService.execute(
           'UPDATE users SET failedLoginAttempts = ?, lockedUntil = ? WHERE id = ?',
-        ).run(nextAttempts, lockedUntil, row.id);
+          [nextAttempts, lockedUntil, row.id],
+        );
 
-        this.recordAccessLog({
+        await this.recordAccessLog({
           userId: row.id,
           userEmail: row.email,
           userName: row.name,
@@ -360,11 +383,12 @@ export class AuthService {
         );
       }
 
-      db.prepare(
+      await this.dbService.execute(
         'UPDATE users SET failedLoginAttempts = ? WHERE id = ?',
-      ).run(nextAttempts, row.id);
+        [nextAttempts, row.id],
+      );
 
-      this.recordAccessLog({
+      await this.recordAccessLog({
         userId: row.id,
         userEmail: row.email,
         userName: row.name,
@@ -381,12 +405,13 @@ export class AuthService {
       });
     }
 
-    db.prepare(
+    await this.dbService.execute(
       'UPDATE users SET failedLoginAttempts = 0, lockedUntil = NULL WHERE id = ?',
-    ).run(row.id);
+      [row.id],
+    );
 
     const user = this.toSafeUser(row);
-    this.recordAccessLog({
+    await this.recordAccessLog({
       userId: user.id,
       userEmail: user.email,
       userName: user.name,
@@ -401,11 +426,11 @@ export class AuthService {
     };
   }
 
-  logout(
+  async logout(
     user: JwtPayload,
     meta: ClientMeta = { ip: '127.0.0.1', userAgent: '' },
-  ): { loggedOut: boolean } {
-    this.recordAccessLog({
+  ): Promise<{ loggedOut: boolean }> {
+    await this.recordAccessLog({
       userId: user.sub,
       userEmail: user.email,
       userName: user.name,
@@ -416,19 +441,18 @@ export class AuthService {
     return { loggedOut: true };
   }
 
-  requestPasswordReset(dto: ForgotPasswordDto): {
+  async requestPasswordReset(dto: ForgotPasswordDto): Promise<{
     message: string;
     demoCode?: string;
-  } {
-    this.verifyCaptcha(dto.captchaId, dto.captchaAnswer);
+  }> {
+    await this.verifyCaptcha(dto.captchaId, dto.captchaAnswer);
 
-    const db = this.dbService.getConnection();
     const normalizedEmail = dto.email.trim().toLowerCase();
-    const user = db
-      .prepare('SELECT id, email, name FROM users WHERE email = ?')
-      .get(normalizedEmail) as
-      | { id: number; email: string; name: string }
-      | undefined;
+    const user = await this.dbService.queryOne<{
+      id: number;
+      email: string;
+      name: string;
+    }>('SELECT id, email, name FROM users WHERE email = ?', [normalizedEmail]);
 
     if (!user) {
       return {
@@ -440,12 +464,14 @@ export class AuthService {
     const code = String(crypto.randomInt(100000, 999999));
     const expiresAt = Date.now() + 15 * 60 * 1000;
 
-    db.prepare('UPDATE password_resets SET used = 1 WHERE userId = ?').run(
-      user.id,
+    await this.dbService.execute(
+      'UPDATE password_resets SET used = 1 WHERE userId = ?',
+      [user.id],
     );
-    db.prepare(
+    await this.dbService.execute(
       'INSERT INTO password_resets (userId, code, expiresAt) VALUES (?, ?, ?)',
-    ).run(user.id, code, expiresAt);
+      [user.id, code, expiresAt],
+    );
 
     return {
       message:
@@ -454,37 +480,39 @@ export class AuthService {
     };
   }
 
-  resetPassword(dto: ResetPasswordDto): {
+  async resetPassword(dto: ResetPasswordDto): Promise<{
     reset: boolean;
     message: string;
     passwordStrength: ReturnType<typeof evaluatePasswordStrength>;
-  } {
+  }> {
     const strength = evaluatePasswordStrength(dto.newPassword);
     if (strength.level === 'DEBIL') {
       throw new BadRequestException(strength.message);
     }
 
-    const db = this.dbService.getConnection();
     const normalizedEmail = dto.email.trim().toLowerCase();
-    const user = db
-      .prepare('SELECT id FROM users WHERE email = ?')
-      .get(normalizedEmail) as { id: number } | undefined;
+    const user = await this.dbService.queryOne<{ id: number }>(
+      'SELECT id FROM users WHERE email = ?',
+      [normalizedEmail],
+    );
 
     if (!user) {
       throw new BadRequestException('Código o correo inválido');
     }
 
-    const resetRow = db
-      .prepare(
-        `SELECT id, code, expiresAt, used
-         FROM password_resets
-         WHERE userId = ? AND used = 0
-         ORDER BY id DESC
-         LIMIT 1`,
-      )
-      .get(user.id) as
-      | { id: number; code: string; expiresAt: number; used: number }
-      | undefined;
+    const resetRow = await this.dbService.queryOne<{
+      id: number;
+      code: string;
+      expiresAt: number;
+      used: number;
+    }>(
+      `SELECT id, code, expiresAt, used
+       FROM password_resets
+       WHERE userId = ? AND used = 0
+       ORDER BY id DESC
+       LIMIT 1`,
+      [user.id],
+    );
 
     if (
       !resetRow ||
@@ -497,12 +525,16 @@ export class AuthService {
     }
 
     const newHash = bcrypt.hashSync(dto.newPassword, 10);
-    this.dbService.runInTransaction(() => {
-      db.prepare(
+    await this.dbService.withTransaction(async (client) => {
+      await this.dbService.execute(
         `UPDATE users SET passwordHash = ?, failedLoginAttempts = 0, lockedUntil = NULL WHERE id = ?`,
-      ).run(newHash, user.id);
-      db.prepare('UPDATE password_resets SET used = 1 WHERE id = ?').run(
-        resetRow.id,
+        [newHash, user.id],
+        client,
+      );
+      await this.dbService.execute(
+        'UPDATE password_resets SET used = 1 WHERE id = ?',
+        [resetRow.id],
+        client,
       );
     });
 
@@ -515,22 +547,20 @@ export class AuthService {
   }
 
   getAccessLogs(limit = 100) {
-    const db = this.dbService.getConnection();
-    return db
-      .prepare(
-        `SELECT id, userId, userEmail, userName, ip, event, browser, createdAt
-         FROM access_logs
-         ORDER BY id DESC
-         LIMIT ?`,
-      )
-      .all(limit);
+    return this.dbService.query(
+      `SELECT id, userId, userEmail, userName, ip, event, browser, createdAt
+       FROM access_logs
+       ORDER BY id DESC
+       LIMIT ?`,
+      [limit],
+    );
   }
 
-  getProfile(userId: number): SafeUser {
-    const db = this.dbService.getConnection();
-    const row = db
-      .prepare('SELECT * FROM users WHERE id = ?')
-      .get(userId) as unknown as UserRow | undefined;
+  async getProfile(userId: number): Promise<SafeUser> {
+    const row = await this.dbService.queryOne<UserRow>(
+      'SELECT * FROM users WHERE id = ?',
+      [userId],
+    );
 
     if (!row) {
       throw new NotFoundException('Usuario no encontrado');
@@ -539,32 +569,40 @@ export class AuthService {
     return this.toSafeUser(row);
   }
 
-  updateProfile(userId: number, dto: UpdateProfileDto): SafeUser {
-    const db = this.dbService.getConnection();
-    const current = db
-      .prepare('SELECT * FROM users WHERE id = ?')
-      .get(userId) as unknown as UserRow | undefined;
+  async updateProfile(
+    userId: number,
+    dto: UpdateProfileDto,
+  ): Promise<SafeUser> {
+    const current = await this.dbService.queryOne<UserRow>(
+      'SELECT * FROM users WHERE id = ?',
+      [userId],
+    );
 
     if (!current) {
       throw new NotFoundException('Usuario no encontrado');
     }
 
-    db.prepare(
+    await this.dbService.execute(
       `UPDATE users
        SET name = ?, phone = ?, defaultAddress = ?
        WHERE id = ?`,
-    ).run(
-      dto.name !== undefined ? dto.name.trim() : current.name,
-      dto.phone !== undefined ? dto.phone.trim() : current.phone,
-      dto.defaultAddress !== undefined
-        ? dto.defaultAddress.trim()
-        : current.defaultAddress,
-      userId,
+      [
+        dto.name !== undefined ? dto.name.trim() : current.name,
+        dto.phone !== undefined ? dto.phone.trim() : current.phone,
+        dto.defaultAddress !== undefined
+          ? dto.defaultAddress.trim()
+          : current.defaultAddress,
+        userId,
+      ],
     );
 
-    const updated = db
-      .prepare('SELECT * FROM users WHERE id = ?')
-      .get(userId) as unknown as UserRow;
+    const updated = await this.dbService.queryOne<UserRow>(
+      'SELECT * FROM users WHERE id = ?',
+      [userId],
+    );
+    if (!updated) {
+      throw new NotFoundException('Usuario actualizado no encontrado');
+    }
 
     return this.toSafeUser(updated);
   }

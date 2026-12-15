@@ -3,7 +3,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { DatabaseService } from '../database/database.service';
+import { DatabaseService } from '../database/postgres-database.service';
 import {
   CreateProductDto,
   UpdateProductDto,
@@ -107,12 +107,11 @@ export class CatalogService {
       .replace(/(^-|-$)/g, '');
   }
 
-  getProducts(filters?: {
+  async getProducts(filters?: {
     category?: string;
     search?: string;
     includeInactive?: boolean;
-  }): ProductRecord[] {
-    const db = this.dbService.getConnection();
+  }): Promise<ProductRecord[]> {
     const conditions: string[] = [];
     const params: Array<string | number> = [];
 
@@ -134,20 +133,19 @@ export class CatalogService {
     const whereClause =
       conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
 
-    const rows = db
-      .prepare(
-        `SELECT * FROM products ${whereClause} ORDER BY featured DESC, id ASC`,
-      )
-      .all(...params) as unknown as RawProductRow[];
+    const rows = await this.dbService.query<RawProductRow>(
+      `SELECT * FROM products ${whereClause} ORDER BY featured DESC, id ASC`,
+      params,
+    );
 
     return rows.map((row) => this.mapProduct(row));
   }
 
-  getProductById(id: number): ProductRecord {
-    const db = this.dbService.getConnection();
-    const row = db
-      .prepare('SELECT * FROM products WHERE id = ?')
-      .get(id) as unknown as RawProductRow | undefined;
+  async getProductById(id: number): Promise<ProductRecord> {
+    const row = await this.dbService.queryOne<RawProductRow>(
+      'SELECT * FROM products WHERE id = ?',
+      [id],
+    );
 
     if (!row) {
       throw new NotFoundException('Producto no encontrado');
@@ -156,17 +154,15 @@ export class CatalogService {
     return this.mapProduct(row);
   }
 
-  createProduct(dto: CreateProductDto): ProductRecord {
-    const db = this.dbService.getConnection();
+  async createProduct(dto: CreateProductDto): Promise<ProductRecord> {
     const baseSlug = this.slugify(dto.name);
     const slug = `${baseSlug}-${Date.now().toString(36)}`;
 
-    const res = db
-      .prepare(
-        `INSERT INTO products (slug, name, category, tag, badge, price, description, emoji, accent, imageUrl, featuresJson, featured, stock)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      )
-      .run(
+    const created = await this.dbService.queryOne<{ id: number }>(
+      `INSERT INTO products (slug, name, category, tag, badge, price, description, emoji, accent, imageUrl, featuresJson, featured, stock)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       RETURNING id`,
+      [
         slug,
         dto.name.trim(),
         dto.category,
@@ -180,54 +176,80 @@ export class CatalogService {
         JSON.stringify(dto.features || []),
         dto.featured ? 1 : 0,
         dto.stock ?? 25,
-      );
+      ],
+    );
 
-    return this.getProductById(Number(res.lastInsertRowid));
+    if (!created) {
+      throw new Error('PostgreSQL did not return the created product ID');
+    }
+    return this.getProductById(created.id);
   }
 
-  updateProduct(id: number, dto: UpdateProductDto): ProductRecord {
-    const db = this.dbService.getConnection();
-    const current = this.getProductById(id);
+  async updateProduct(
+    id: number,
+    dto: UpdateProductDto,
+  ): Promise<ProductRecord> {
+    const current = await this.getProductById(id);
 
-    db.prepare(
+    await this.dbService.execute(
       `UPDATE products
        SET name = ?, category = ?, tag = ?, badge = ?, price = ?, description = ?,
            emoji = ?, accent = ?, imageUrl = ?, featuresJson = ?, featured = ?, stock = ?, active = ?
        WHERE id = ?`,
-    ).run(
-      dto.name !== undefined ? dto.name.trim() : current.name,
-      dto.category ?? current.category,
-      dto.tag !== undefined ? dto.tag.trim() : current.tag,
-      dto.badge !== undefined ? dto.badge.trim() : current.badge,
-      dto.price ?? current.price,
-      dto.description !== undefined
-        ? dto.description.trim()
-        : current.description,
-      dto.emoji ?? current.emoji,
-      dto.accent ?? current.accent,
-      dto.imageUrl !== undefined ? dto.imageUrl.trim() : current.imageUrl,
-      JSON.stringify(dto.features ?? current.features),
-      dto.featured !== undefined ? (dto.featured ? 1 : 0) : current.featured ? 1 : 0,
-      dto.stock ?? current.stock,
-      dto.active !== undefined ? (dto.active ? 1 : 0) : current.active ? 1 : 0,
-      id,
+      [
+        dto.name !== undefined ? dto.name.trim() : current.name,
+        dto.category ?? current.category,
+        dto.tag !== undefined ? dto.tag.trim() : current.tag,
+        dto.badge !== undefined ? dto.badge.trim() : current.badge,
+        dto.price ?? current.price,
+        dto.description !== undefined
+          ? dto.description.trim()
+          : current.description,
+        dto.emoji ?? current.emoji,
+        dto.accent ?? current.accent,
+        dto.imageUrl !== undefined ? dto.imageUrl.trim() : current.imageUrl,
+        JSON.stringify(dto.features ?? current.features),
+        dto.featured !== undefined
+          ? dto.featured
+            ? 1
+            : 0
+          : current.featured
+            ? 1
+            : 0,
+        dto.stock ?? current.stock,
+        dto.active !== undefined ? (dto.active ? 1 : 0) : current.active ? 1 : 0,
+        id,
+      ],
     );
 
     return this.getProductById(id);
   }
 
-  deleteProduct(id: number): { deleted: boolean; id: number } {
-    const db = this.dbService.getConnection();
-    this.getProductById(id);
-    db.prepare('UPDATE products SET active = 0 WHERE id = ?').run(id);
+  async deleteProduct(id: number): Promise<{ deleted: boolean; id: number }> {
+    await this.getProductById(id);
+    await this.dbService.execute('UPDATE products SET active = 0 WHERE id = ?', [
+      id,
+    ]);
     return { deleted: true, id };
   }
 
-  getFlavors() {
-    const db = this.dbService.getConnection();
-    const rows = db
-      .prepare('SELECT * FROM flavors WHERE available = 1 ORDER BY id ASC')
-      .all() as unknown as FlavorRow[];
+  async getFlavors(): Promise<{
+    groups: Array<{
+      key: string;
+      title: string;
+      subtitle: string;
+      items: Array<{
+        id: number;
+        name: string;
+        description: string;
+        unitPrice: number;
+      }>;
+    }>;
+    items: FlavorRow[];
+  }> {
+    const rows = await this.dbService.query<FlavorRow>(
+      'SELECT * FROM flavors WHERE available = 1 ORDER BY id ASC',
+    );
 
     const groupMap = new Map<
       string,
@@ -267,12 +289,12 @@ export class CatalogService {
     };
   }
 
-  validateCoupon(dto: ValidateCouponDto) {
-    const db = this.dbService.getConnection();
+  async validateCoupon(dto: ValidateCouponDto) {
     const normalized = dto.code.trim().toUpperCase();
-    const coupon = db
-      .prepare('SELECT * FROM coupons WHERE code = ? AND active = 1')
-      .get(normalized) as unknown as CouponRow | undefined;
+    const coupon = await this.dbService.queryOne<CouponRow>(
+      'SELECT * FROM coupons WHERE code = ? AND active = 1',
+      [normalized],
+    );
 
     if (!coupon) {
       throw new BadRequestException('Cupón no válido o expirado');
@@ -297,19 +319,22 @@ export class CatalogService {
     };
   }
 
-  getPublicCoupons() {
-    const db = this.dbService.getConnection();
-    return db
-      .prepare(
-        'SELECT code, discountPercent, minSubtotal, description FROM coupons WHERE active = 1',
-      )
-      .all();
+  getPublicCoupons(): Promise<
+    Array<Pick<CouponRow, 'code' | 'discountPercent' | 'minSubtotal' | 'description'>>
+  > {
+    return this.dbService.query<
+      Pick<CouponRow, 'code' | 'discountPercent' | 'minSubtotal' | 'description'>
+    >(
+      'SELECT code, discountPercent, minSubtotal, description FROM coupons WHERE active = 1',
+    );
   }
 
-  getStorefrontOverview() {
-    const products = this.getProducts();
-    const flavors = this.getFlavors();
-    const coupons = this.getPublicCoupons();
+  async getStorefrontOverview() {
+    const [products, flavors, coupons] = await Promise.all([
+      this.getProducts(),
+      this.getFlavors(),
+      this.getPublicCoupons(),
+    ]);
 
     return {
       products,
