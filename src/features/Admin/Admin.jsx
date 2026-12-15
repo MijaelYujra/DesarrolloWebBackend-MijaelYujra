@@ -230,6 +230,8 @@ function Admin() {
   const [tab, setTab] = useState('stats');
   const [ordersData, setOrdersData] = useState({ orders: [], metrics: null });
   const [products, setProducts] = useState([]);
+  const [editingProduct, setEditingProduct] = useState(null);
+  const [savingProduct, setSavingProduct] = useState(false);
   const [accessLogs, setAccessLogs] = useState([]);
   const [loadingData, setLoadingData] = useState(true);
   const [downloadingPdf, setDownloadingPdf] = useState(false);
@@ -363,6 +365,46 @@ function Admin() {
       loadDashboard();
     } catch (err) {
       showToast(err.message || 'No se pudo crear el producto', 'error');
+    }
+  };
+
+  const startEditingProduct = (product) => {
+    setEditingProduct({
+      id: product.id,
+      name: product.name,
+      category: product.category,
+      tag: product.tag || '',
+      badge: product.badge || '',
+      price: product.price,
+      stock: product.stock,
+      emoji: product.emoji || '🥐',
+      imageUrl: product.imageUrl || '',
+      description: product.description,
+    });
+  };
+
+  const handleSaveProduct = async (e) => {
+    e.preventDefault();
+    if (!editingProduct) return;
+
+    const { id, ...productData } = editingProduct;
+    setSavingProduct(true);
+    try {
+      await apiRequest(`/catalog/products/${id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          ...productData,
+          price: Number(productData.price),
+          stock: Number(productData.stock),
+        }),
+      });
+      showToast(`Producto "${productData.name}" actualizado`);
+      setEditingProduct(null);
+      await loadDashboard();
+    } catch (err) {
+      showToast(err.message || 'No se pudo actualizar el producto', 'error');
+    } finally {
+      setSavingProduct(false);
     }
   };
 
@@ -672,6 +714,18 @@ function Admin() {
                 </div>
 
                 <div className="admin-prod-right">
+                  <button
+                    type="button"
+                    className="btn-edit-prod"
+                    onClick={() =>
+                      editingProduct?.id === prod.id
+                        ? setEditingProduct(null)
+                        : startEditingProduct(prod)
+                    }
+                    disabled={savingProduct}
+                  >
+                    {editingProduct?.id === prod.id ? 'Cerrar edición' : 'Editar'}
+                  </button>
                   <div className="stock-control">
                     <button
                       type="button"
@@ -708,6 +762,174 @@ function Admin() {
                     </button>
                   )}
                 </div>
+
+                {editingProduct?.id === prod.id && (
+                  <form
+                    className="admin-form admin-prod-editor"
+                    onSubmit={handleSaveProduct}
+                  >
+                    <h3>Editar producto</h3>
+                    <div className="form-row-2">
+                      <label>
+                        <span>Nombre</span>
+                        <input
+                          type="text"
+                          required
+                          minLength={2}
+                          value={editingProduct.name}
+                          onChange={(e) =>
+                            setEditingProduct((current) => ({
+                              ...current,
+                              name: e.target.value,
+                            }))
+                          }
+                        />
+                      </label>
+                      <label>
+                        <span>Categoría</span>
+                        <select
+                          value={editingProduct.category}
+                          onChange={(e) =>
+                            setEditingProduct((current) => ({
+                              ...current,
+                              category: e.target.value,
+                            }))
+                          }
+                        >
+                          <option value="SALADO">SALADO</option>
+                          <option value="DULCE">DULCE</option>
+                          <option value="ESPECIAL">ESPECIAL</option>
+                          <option value="COMBO">COMBO</option>
+                        </select>
+                      </label>
+                    </div>
+
+                    <div className="form-row-2">
+                      <label>
+                        <span>Precio (Bs.)</span>
+                        <input
+                          type="number"
+                          min={0}
+                          step={1}
+                          required
+                          value={editingProduct.price}
+                          onChange={(e) =>
+                            setEditingProduct((current) => ({
+                              ...current,
+                              price: e.target.value,
+                            }))
+                          }
+                        />
+                      </label>
+                      <label>
+                        <span>Stock</span>
+                        <input
+                          type="number"
+                          min={0}
+                          step={1}
+                          required
+                          value={editingProduct.stock}
+                          onChange={(e) =>
+                            setEditingProduct((current) => ({
+                              ...current,
+                              stock: e.target.value,
+                            }))
+                          }
+                        />
+                      </label>
+                    </div>
+
+                    <div className="form-row-2">
+                      <label>
+                        <span>Emoji</span>
+                        <input
+                          type="text"
+                          value={editingProduct.emoji}
+                          onChange={(e) =>
+                            setEditingProduct((current) => ({
+                              ...current,
+                              emoji: e.target.value,
+                            }))
+                          }
+                        />
+                      </label>
+                      <label>
+                        <span>Insignia</span>
+                        <input
+                          type="text"
+                          value={editingProduct.badge}
+                          onChange={(e) =>
+                            setEditingProduct((current) => ({
+                              ...current,
+                              badge: e.target.value,
+                            }))
+                          }
+                        />
+                      </label>
+                    </div>
+
+                    <label>
+                      <span>Etiqueta</span>
+                      <input
+                        type="text"
+                        value={editingProduct.tag}
+                        onChange={(e) =>
+                          setEditingProduct((current) => ({
+                            ...current,
+                            tag: e.target.value,
+                          }))
+                        }
+                      />
+                    </label>
+
+                    <label>
+                      <span>URL de imagen</span>
+                      <input
+                        type="text"
+                        value={editingProduct.imageUrl}
+                        onChange={(e) =>
+                          setEditingProduct((current) => ({
+                            ...current,
+                            imageUrl: e.target.value,
+                          }))
+                        }
+                      />
+                    </label>
+
+                    <label>
+                      <span>Descripción</span>
+                      <textarea
+                        rows={3}
+                        required
+                        value={editingProduct.description}
+                        onChange={(e) =>
+                          setEditingProduct((current) => ({
+                            ...current,
+                            description: e.target.value,
+                          }))
+                        }
+                      />
+                    </label>
+
+                    <div className="admin-prod-editor-actions">
+                      <button
+                        type="button"
+                        className="btn-cancel-edit"
+                        onClick={() => setEditingProduct(null)}
+                        disabled={savingProduct}
+                      >
+                        Cancelar
+                      </button>
+                      <button
+                        type="submit"
+                        className="btn-create-prod"
+                        disabled={savingProduct}
+                      >
+                        {savingProduct ? 'Guardando...' : 'Guardar cambios'}
+                      </button>
+                    </div>
+                  </form>
+                )}
               </article>
             ))}
           </section>

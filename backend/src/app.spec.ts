@@ -305,10 +305,23 @@ describe('Pingüi Comidas API (Integration)', () => {
     const updateRes = await request(app.getHttpServer())
       .patch(`/api/catalog/products/${createRes.body.id}`)
       .set('Authorization', `Bearer ${adminToken}`)
-      .send({ price: 10 })
+      .send({
+        name: 'Producto actualizado',
+        category: 'DULCE',
+        tag: 'DULCE',
+        price: 10,
+        stock: 8,
+        description: 'Descripción actualizada',
+        emoji: '🍰',
+        imageUrl: '/images/products/actualizado.jpg',
+      })
       .expect(200);
 
+    expect(updateRes.body.name).toBe('Producto actualizado');
+    expect(updateRes.body.category).toBe('DULCE');
     expect(updateRes.body.price).toBe(10);
+    expect(updateRes.body.stock).toBe(8);
+    expect(updateRes.body.description).toBe('Descripción actualizada');
   });
 
   it('creates orders, tracks, cancels, returns analytics & PDF reports, and responds from assistant', async () => {
