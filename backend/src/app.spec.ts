@@ -205,10 +205,10 @@ describe('Pingüi Comidas API (Integration)', () => {
 
     const couponRes = await request(app.getHttpServer())
       .post('/api/catalog/validate-coupon')
-      .send({ code: 'PINGUI10', subtotal: 24000 })
+      .send({ code: 'PINGUI10', subtotal: 80 })
       .expect(201);
 
-    expect(couponRes.body.discountAmount).toBe(2400);
+    expect(couponRes.body.discountAmount).toBe(8);
   });
 
   it('creates orders, tracks, cancels, returns analytics & PDF reports, and responds from assistant', async () => {
@@ -226,11 +226,11 @@ describe('Pingüi Comidas API (Integration)', () => {
         deliveryAddress: 'Av. Arce # 2631, Sopocachi',
         paymentMethod: 'QR',
         couponCode: 'PINGUI10',
-        items: [{ productId: 1, quantity: 2 }],
+        items: [{ productId: 1, quantity: 5 }],
       })
       .expect(201);
 
-    expect(orderRes.body.total).toBe(20600);
+    expect(orderRes.body.total).toBe(79);
 
     const receiptPdfRes = await request(app.getHttpServer())
       .get(`/api/orders/${orderRes.body.id}/receipt/pdf`)

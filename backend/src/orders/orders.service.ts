@@ -12,8 +12,8 @@ import {
 } from './dto/orders.dto';
 import { buildOrderReceiptPdf, buildSalesReportPdf } from './orders.report';
 
-const DELIVERY_FEE = 3500;
-const FREE_SHIPPING_THRESHOLD = 25000;
+const DELIVERY_FEE = 12;
+const FREE_SHIPPING_THRESHOLD = 120;
 
 interface ProductRow {
   id: number;

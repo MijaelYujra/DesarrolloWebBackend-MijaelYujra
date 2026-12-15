@@ -88,7 +88,7 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
         groupSubtitle TEXT NOT NULL,
         name TEXT NOT NULL UNIQUE,
         description TEXT NOT NULL,
-        unitPrice INTEGER NOT NULL DEFAULT 4800,
+        unitPrice INTEGER NOT NULL DEFAULT 12,
         available INTEGER NOT NULL DEFAULT 1
       );
 
@@ -281,7 +281,7 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
           'SALADO',
           'Salado',
           'Top Ventas',
-          9500,
+          15,
           'Pollo crujiente, queso derretido y sazón dorada que hace pedir más.',
           '🍗',
           'orange',
@@ -295,7 +295,7 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
           'COMBO',
           'Combo',
           'Curado por nosotros',
-          24000,
+          65,
           'Selección premium con 6 bocadillos salados y dulces + 2 salsas de la casa para disfrutar con amigos.',
           '📦',
           'blue',
@@ -309,7 +309,7 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
           'DULCE',
           'Dulce',
           'Favorito Dulce',
-          8900,
+          12,
           'Dulce de leche artesanal con textura suave, masa tibia y toque casero de canela.',
           '🍯',
           'gold',
@@ -323,7 +323,7 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
           'ESPECIAL',
           'Especial',
           'Edición Obrador',
-          12500,
+          18,
           'Una propuesta artesanal con carne ahumada, reducción balsámica y visión gourmet.',
           '👨‍🍳',
           'dark',
@@ -337,7 +337,7 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
           'COMBO',
           'Combo',
           'Más pedido',
-          18000,
+          28,
           '2 bocadillos a elección + bebida refrescante + salsas artesanales para disfrutar en cualquier momento.',
           '🥤',
           'orange',
@@ -351,7 +351,7 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
           'COMBO',
           'Combo',
           'Ideal para grupo',
-          32000,
+          78,
           'Una opción completa para reuniones con 8 porciones surtidas, bebidas y variedad de sabores.',
           '🎉',
           'blue',
@@ -365,7 +365,7 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
           'SALADO',
           'Salado',
           'Para picar',
-          14500,
+          32,
           'Tres mini bocadillos recién horneados: queso y cebolla, jamón artesanal y ajo con perejil.',
           '🥐',
           'orange',
@@ -379,7 +379,7 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
           'DULCE',
           'Dulce',
           'Nuevo',
-          21000,
+          55,
           'Caja de 6 bocadillos dulces surtidos con chocolate belga, frutos rojos y dulce de leche.',
           '🍫',
           'gold',
@@ -421,18 +421,18 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
         VALUES (?, ?, ?, ?, ?, ?)
       `);
       const initialFlavors: Array<[string, string, string, string, string, number]> = [
-        ['salados', 'Salados', 'Clásicos intensos e irresistibles', 'Queso y cebolla', 'Cebolla caramelizada lentamente con queso criollo y mozzarella fundido.', 4800],
-        ['salados', 'Salados', 'Clásicos intensos e irresistibles', 'Pollo crujiente', 'Pechuga desmechada en especias de la casa con cobertura panko dorada.', 5200],
-        ['salados', 'Salados', 'Clásicos intensos e irresistibles', 'Jamón artesanal', 'Jamón ahumado en finas láminas con toque de mostaza antigua y queso.', 5000],
-        ['salados', 'Salados', 'Clásicos intensos e irresistibles', 'Ajo y perejil', 'Mantequilla clarificada de ajo rostizado y perejil fresco picado.', 4600],
-        ['dulces', 'Dulces', 'Endulzan cada momento', 'Dulce de leche', 'Relleno generoso de dulce de leche artesanal cocido a fuego lento.', 4800],
-        ['dulces', 'Dulces', 'Endulzan cada momento', 'Chocolate', 'Ganache cremoso de cacao al 60% con centro fluido.', 5200],
-        ['dulces', 'Dulces', 'Endulzan cada momento', 'Frutos rojos', 'Compota natural de mora, fresa y arándanos con queso crema.', 5400],
-        ['dulces', 'Dulces', 'Endulzan cada momento', 'Vainilla con canela', 'Crema pastelera de vainilla natural espolvoreada con canela.', 4700],
-        ['especiales', 'Especiales', 'Experiencias premium y únicas', 'Mixto premium', 'Queso madurado, pollo y hierbas con un toque ahumado inolvidable.', 6200],
-        ['especiales', 'Especiales', 'Experiencias premium y únicas', 'A la parrilla', 'Corte asado en reducción de vino tinto y pimentones rostizados.', 6500],
-        ['especiales', 'Especiales', 'Experiencias premium y únicas', 'Picante controlado', 'Chipotle ahumado suave equilibrado con miel de abejas y queso.', 5900],
-        ['especiales', 'Especiales', 'Experiencias premium y únicas', 'Chef del día', 'Creación de temporada preparada en lotes limitados cada mañana.', 6800],
+        ['salados', 'Salados', 'Clásicos intensos e irresistibles', 'Queso y cebolla', 'Cebolla caramelizada lentamente con queso criollo y mozzarella fundido.', 12],
+        ['salados', 'Salados', 'Clásicos intensos e irresistibles', 'Pollo crujiente', 'Pechuga desmechada en especias de la casa con cobertura panko dorada.', 14],
+        ['salados', 'Salados', 'Clásicos intensos e irresistibles', 'Jamón artesanal', 'Jamón ahumado en finas láminas con toque de mostaza antigua y queso.', 13],
+        ['salados', 'Salados', 'Clásicos intensos e irresistibles', 'Ajo y perejil', 'Mantequilla clarificada de ajo rostizado y perejil fresco picado.', 11],
+        ['dulces', 'Dulces', 'Endulzan cada momento', 'Dulce de leche', 'Relleno generoso de dulce de leche artesanal cocido a fuego lento.', 12],
+        ['dulces', 'Dulces', 'Endulzan cada momento', 'Chocolate', 'Ganache cremoso de cacao al 60% con centro fluido.', 14],
+        ['dulces', 'Dulces', 'Endulzan cada momento', 'Frutos rojos', 'Compota natural de mora, fresa y arándanos con queso crema.', 15],
+        ['dulces', 'Dulces', 'Endulzan cada momento', 'Vainilla con canela', 'Crema pastelera de vainilla natural espolvoreada con canela.', 12],
+        ['especiales', 'Especiales', 'Experiencias premium y únicas', 'Mixto premium', 'Queso madurado, pollo y hierbas con un toque ahumado inolvidable.', 18],
+        ['especiales', 'Especiales', 'Experiencias premium y únicas', 'A la parrilla', 'Corte asado en reducción de vino tinto y pimentones rostizados.', 20],
+        ['especiales', 'Especiales', 'Experiencias premium y únicas', 'Picante controlado', 'Chipotle ahumado suave equilibrado con miel de abejas y queso.', 17],
+        ['especiales', 'Especiales', 'Experiencias premium y únicas', 'Chef del día', 'Creación de temporada preparada en lotes limitados cada mañana.', 22],
       ];
       for (const f of initialFlavors) {
         insertFlavor.run(...f);
@@ -448,9 +448,9 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
         INSERT INTO coupons (code, discountPercent, minSubtotal, description)
         VALUES (?, ?, ?, ?)
       `);
-      insertCoupon.run('PINGUI10', 10, 15000, '10% de descuento en pedidos desde Bs. 15.000');
-      insertCoupon.run('BIENVENIDO15', 15, 20000, '15% de descuento de bienvenida desde Bs. 20.000');
-      insertCoupon.run('FAMILIA20', 20, 30000, '20% de descuento en combos y cajas desde Bs. 30.000');
+      insertCoupon.run('PINGUI10', 10, 50, '10% de descuento en pedidos desde Bs. 50');
+      insertCoupon.run('BIENVENIDO15', 15, 70, '15% de descuento de bienvenida desde Bs. 70');
+      insertCoupon.run('FAMILIA20', 20, 150, '20% de descuento en combos y cajas desde Bs. 150');
     }
 
     const reviewCount = this.db
@@ -515,10 +515,10 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
         'QR',
         'Por favor incluir servilletas extra.',
         'PINGUI10',
-        33500,
-        3350,
+        80,
+        8,
         0,
-        30150,
+        72,
         'ENTREGADO',
         30,
       );
@@ -527,8 +527,8 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
         INSERT INTO order_items (orderId, productId, productName, unitPrice, quantity, selectedFlavorsJson, lineTotal)
         VALUES (?, ?, ?, ?, ?, ?, ?)
       `);
-      insertOrderItem.run(orderId, 2, 'Box Pingüi', 24000, 1, JSON.stringify(['Pollo crujiente', 'Dulce de leche']), 24000);
-      insertOrderItem.run(orderId, 1, 'Bocadillo Crunch', 9500, 1, JSON.stringify(['Queso y cebolla']), 9500);
+      insertOrderItem.run(orderId, 2, 'Box Pingüi', 65, 1, JSON.stringify(['Pollo crujiente', 'Dulce de leche']), 65);
+      insertOrderItem.run(orderId, 1, 'Bocadillo Crunch', 15, 1, JSON.stringify(['Queso y cebolla']), 15);
     }
 
     // Migrar datos semilla previos a formato boliviano (Bs. / +591 / direcciones de La Paz)
@@ -538,8 +538,37 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
     this.db.prepare(`UPDATE orders SET customerPhone = '+591 76543210', deliveryAddress = 'Obrador Central Pingüi, Av. 16 de Julio # 1490, La Paz' WHERE deliveryAddress LIKE '%Calle 72%'`).run();
     this.db.prepare(`UPDATE flavors SET description = 'Cebolla caramelizada lentamente con queso criollo y mozzarella fundido.' WHERE name = 'Queso y cebolla' AND description LIKE '%costeño%'`).run();
     this.db.prepare(`UPDATE flavors SET description = 'Relleno generoso de dulce de leche artesanal cocido a fuego lento.' WHERE name = 'Dulce de leche' AND description LIKE '%arequipe%'`).run();
-    this.db.prepare(`UPDATE coupons SET description = '10% de descuento en pedidos desde Bs. 15.000' WHERE code = 'PINGUI10'`).run();
-    this.db.prepare(`UPDATE coupons SET description = '15% de descuento de bienvenida desde Bs. 20.000' WHERE code = 'BIENVENIDO15'`).run();
-    this.db.prepare(`UPDATE coupons SET description = '20% de descuento en combos y cajas desde Bs. 30.000' WHERE code = 'FAMILIA20'`).run();
+    this.db.prepare(`UPDATE coupons SET minSubtotal = 50, description = '10% de descuento en pedidos desde Bs. 50' WHERE code = 'PINGUI10'`).run();
+    this.db.prepare(`UPDATE coupons SET minSubtotal = 70, description = '15% de descuento de bienvenida desde Bs. 70' WHERE code = 'BIENVENIDO15'`).run();
+    this.db.prepare(`UPDATE coupons SET minSubtotal = 150, description = '20% de descuento en combos y cajas desde Bs. 150' WHERE code = 'FAMILIA20'`).run();
+    this.db.prepare(`UPDATE products SET price = CASE slug
+      WHEN 'bocadillo-crunch' THEN 15
+      WHEN 'box-pingui' THEN 65
+      WHEN 'dulce-tentacion' THEN 12
+      WHEN 'chef-del-dia' THEN 18
+      WHEN 'combo-clasico' THEN 28
+      WHEN 'combo-familiar' THEN 78
+      WHEN 'trio-salado-artesanal' THEN 32
+      WHEN 'box-dulce-pasion' THEN 55
+      ELSE price
+    END`).run();
+    this.db.prepare(`UPDATE flavors SET unitPrice = CASE name
+      WHEN 'Queso y cebolla' THEN 12
+      WHEN 'Pollo crujiente' THEN 14
+      WHEN 'Jamón artesanal' THEN 13
+      WHEN 'Ajo y perejil' THEN 11
+      WHEN 'Dulce de leche' THEN 12
+      WHEN 'Chocolate' THEN 14
+      WHEN 'Frutos rojos' THEN 15
+      WHEN 'Vainilla con canela' THEN 12
+      WHEN 'Mixto premium' THEN 18
+      WHEN 'A la parrilla' THEN 20
+      WHEN 'Picante controlado' THEN 17
+      WHEN 'Chef del día' THEN 22
+      ELSE unitPrice
+    END`).run();
+    this.db.prepare(`UPDATE order_items SET unitPrice = 65, lineTotal = 65 WHERE productId = 2 AND orderId IN (SELECT id FROM orders WHERE orderCode = 'PNG-2026-0001')`).run();
+    this.db.prepare(`UPDATE order_items SET unitPrice = 15, lineTotal = 15 WHERE productId = 1 AND orderId IN (SELECT id FROM orders WHERE orderCode = 'PNG-2026-0001')`).run();
+    this.db.prepare(`UPDATE orders SET subtotal = 80, discountAmount = 8, deliveryFee = 0, total = 72 WHERE orderCode = 'PNG-2026-0001'`).run();
   }
 }

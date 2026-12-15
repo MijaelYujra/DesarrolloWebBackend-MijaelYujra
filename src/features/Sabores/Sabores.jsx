@@ -10,10 +10,10 @@ const FALLBACK_GROUPS = [
     title: 'Salados',
     subtitle: 'Clásicos intensos e irresistibles',
     items: [
-      { id: 1, name: 'Queso y cebolla', description: 'Cebolla caramelizada lentamente con queso fundido.', unitPrice: 4800 },
-      { id: 2, name: 'Pollo crujiente', description: 'Pechuga desmechada especiada con cobertura dorada.', unitPrice: 5200 },
-      { id: 3, name: 'Jamón artesanal', description: 'Jamón ahumado con toque de mostaza antigua y queso.', unitPrice: 5000 },
-      { id: 4, name: 'Ajo y perejil', description: 'Mantequilla de ajo rostizado y perejil fresco.', unitPrice: 4600 },
+      { id: 1, name: 'Queso y cebolla', description: 'Cebolla caramelizada lentamente con queso fundido.', unitPrice: 12 },
+      { id: 2, name: 'Pollo crujiente', description: 'Pechuga desmechada especiada con cobertura dorada.', unitPrice: 14 },
+      { id: 3, name: 'Jamón artesanal', description: 'Jamón ahumado con toque de mostaza antigua y queso.', unitPrice: 13 },
+      { id: 4, name: 'Ajo y perejil', description: 'Mantequilla de ajo rostizado y perejil fresco.', unitPrice: 11 },
     ],
   },
   {
@@ -21,10 +21,10 @@ const FALLBACK_GROUPS = [
     title: 'Dulces',
     subtitle: 'Endulzan cada momento',
     items: [
-      { id: 5, name: 'Dulce de leche', description: 'Dulce de leche artesanal cocido a fuego lento.', unitPrice: 4800 },
-      { id: 6, name: 'Chocolate', description: 'Ganache cremoso de cacao al 60% con centro fluido.', unitPrice: 5200 },
-      { id: 7, name: 'Frutos rojos', description: 'Compota natural de mora, fresa y queso crema.', unitPrice: 5400 },
-      { id: 8, name: 'Vainilla con canela', description: 'Crema pastelera de vainilla natural con canela.', unitPrice: 4700 },
+      { id: 5, name: 'Dulce de leche', description: 'Dulce de leche artesanal cocido a fuego lento.', unitPrice: 12 },
+      { id: 6, name: 'Chocolate', description: 'Ganache cremoso de cacao al 60% con centro fluido.', unitPrice: 14 },
+      { id: 7, name: 'Frutos rojos', description: 'Compota natural de mora, fresa y queso crema.', unitPrice: 15 },
+      { id: 8, name: 'Vainilla con canela', description: 'Crema pastelera de vainilla natural con canela.', unitPrice: 12 },
     ],
   },
   {
@@ -32,10 +32,10 @@ const FALLBACK_GROUPS = [
     title: 'Especiales',
     subtitle: 'Experiencias premium y únicas',
     items: [
-      { id: 9, name: 'Mixto premium', description: 'Queso madurado, pollo y hierbas con toque ahumado.', unitPrice: 6200 },
-      { id: 10, name: 'A la parrilla', description: 'Corte asado en reducción de vino y pimentones.', unitPrice: 6500 },
-      { id: 11, name: 'Picante controlado', description: 'Chipotle ahumado equilibrado con miel y queso.', unitPrice: 5900 },
-      { id: 12, name: 'Chef del día', description: 'Creación de temporada preparada en lotes limitados.', unitPrice: 6800 },
+      { id: 9, name: 'Mixto premium', description: 'Queso madurado, pollo y hierbas con toque ahumado.', unitPrice: 18 },
+      { id: 10, name: 'A la parrilla', description: 'Corte asado en reducción de vino y pimentones.', unitPrice: 20 },
+      { id: 11, name: 'Picante controlado', description: 'Chipotle ahumado equilibrado con miel y queso.', unitPrice: 17 },
+      { id: 12, name: 'Chef del día', description: 'Creación de temporada preparada en lotes limitados.', unitPrice: 22 },
     ],
   },
 ];

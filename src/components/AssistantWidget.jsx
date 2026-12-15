@@ -148,7 +148,7 @@ function AssistantWidget() {
               type="text"
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder="Ej. Presupuesto 25000 o algo dulce..."
+              placeholder="Ej. Presupuesto 50 o algo dulce..."
               disabled={busy}
             />
             <button type="submit" disabled={busy || !input.trim()}>

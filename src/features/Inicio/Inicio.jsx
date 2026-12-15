@@ -17,7 +17,7 @@ const FALLBACK_PRODUCTS = [
     name: 'Bocadillo Crunch',
     category: 'SALADO',
     tag: 'Salado',
-    price: 9500,
+    price: 15,
     description: 'Pollo crujiente, queso derretido y sazón dorada que hace pedir más.',
     accent: 'orange',
     emoji: '🍗',
@@ -29,7 +29,7 @@ const FALLBACK_PRODUCTS = [
     name: 'Box Pingüi',
     category: 'COMBO',
     tag: 'Combo',
-    price: 24000,
+    price: 65,
     description: 'Variedad premium para compartir en reuniones, tardes o momentos especiales.',
     accent: 'blue',
     emoji: '📦',
@@ -41,7 +41,7 @@ const FALLBACK_PRODUCTS = [
     name: 'Dulce Tentación',
     category: 'DULCE',
     tag: 'Dulce',
-    price: 8900,
+    price: 12,
     description: 'Dulce de leche con textura suave, mucha intensidad y toque casero.',
     accent: 'gold',
     emoji: '🍯',
@@ -53,7 +53,7 @@ const FALLBACK_PRODUCTS = [
     name: 'Chef del Día',
     category: 'ESPECIAL',
     tag: 'Especial',
-    price: 12500,
+    price: 18,
     description: 'Una propuesta artesanal con sabor más intenso y visión gourmet.',
     accent: 'dark',
     emoji: '👨‍🍳',
@@ -217,7 +217,7 @@ function Inicio() {
         >
           <span>Top del día • + Agregar</span>
           <h3>{featuredBox?.name || 'Box Pingüi'}</h3>
-          <strong>Desde {formatCOP(featuredBox?.price || 24000)}</strong>
+          <strong>Desde {formatCOP(featuredBox?.price || 65)}</strong>
           <small>Ideal para compartir</small>
         </button>
 
@@ -226,7 +226,7 @@ function Inicio() {
 
       <div className="fin-hero">
         <p>
-          Bocadillos cocinándose ahora • Despachos en 35 minutos • Envío gratis desde Bs. 25.000 con cupón PINGUI10
+          Bocadillos cocinándose ahora • Despachos en 35 minutos • Envío gratis desde Bs. 120 con cupón PINGUI10
         </p>
       </div>
 

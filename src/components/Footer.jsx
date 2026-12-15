@@ -50,7 +50,7 @@ function Footer() {
 
       <div className="footer-bottom">
         <span>© {new Date().getFullYear()} Pingüi Comidas. Todos los derechos reservados.</span>
-        <span>Envío gratis en pedidos desde Bs. 25.000</span>
+        <span>Envío gratis en pedidos desde Bs. 120</span>
       </div>
     </footer>
   );

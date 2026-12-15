@@ -318,8 +318,8 @@ export class CatalogService {
       flavors,
       coupons,
       deliveryConfig: {
-        standardFee: 3500,
-        freeShippingThreshold: 25000,
+        standardFee: 12,
+        freeShippingThreshold: 120,
         estimatedMinutes: 35,
       },
     };

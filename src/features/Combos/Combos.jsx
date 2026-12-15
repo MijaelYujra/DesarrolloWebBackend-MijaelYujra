@@ -8,7 +8,7 @@ const FALLBACK_COMBOS = [
   {
     id: 5,
     name: 'Combo Clásico',
-    price: 18000,
+    price: 28,
     badge: 'Más pedido',
     emoji: '🥤',
     imageUrl: '/images/products/combo-clasico.jpg',
@@ -19,7 +19,7 @@ const FALLBACK_COMBOS = [
   {
     id: 6,
     name: 'Combo Familiar',
-    price: 32000,
+    price: 78,
     badge: 'Ideal para grupo',
     emoji: '🎉',
     imageUrl: '/images/products/combo-familiar.jpg',
@@ -30,7 +30,7 @@ const FALLBACK_COMBOS = [
   {
     id: 2,
     name: 'Box Pingüi',
-    price: 24000,
+    price: 65,
     badge: 'Curado por nosotros',
     emoji: '📦',
     imageUrl: '/images/products/box-pingui.jpg',

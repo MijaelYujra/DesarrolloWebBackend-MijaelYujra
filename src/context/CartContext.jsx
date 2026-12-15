@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react';
 import { CartContext } from './useCart';
 
 const CART_KEY = 'pingui_cart_v1';
-const DELIVERY_FEE = 3500;
-const FREE_SHIPPING_THRESHOLD = 25000;
+const DELIVERY_FEE = 12;
+const FREE_SHIPPING_THRESHOLD = 120;
 
 export function CartProvider({ children }) {
   const [items, setItems] = useState(() => {
@@ -85,7 +85,7 @@ export function CartProvider({ children }) {
           type: 'flavor',
           flavorId: flavor.id,
           name: `Bocadillo ${flavor.name}`,
-          price: flavor.unitPrice || 4800,
+          price: flavor.unitPrice || 12,
           emoji: '🥟',
           tag: 'Sabor Individual',
           selectedFlavors: [flavor.name],

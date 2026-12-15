@@ -74,7 +74,7 @@ export class AssistantService {
         )
         .join(', ');
       return {
-        reply: `Tenemos envío GRATIS automático en pedidos desde Bs. 25.000 (si no, cuesta Bs. 3.500). Además puedes usar estos cupones vigentes: ${couponText}.`,
+        reply: `Tenemos envío GRATIS automático en pedidos desde Bs. 120 (si no, cuesta Bs. 12). Además puedes usar estos cupones vigentes: ${couponText}.`,
         suggestions: ['Recomiéndame algo dulce', 'Quiero un combo para compartir'],
         actions: [
           { type: 'NAVIGATE', label: 'Aplicar en carrito', path: '/pedidos' },
@@ -105,10 +105,10 @@ export class AssistantService {
         };
       }
       return {
-        reply: `Nuestros productos comienzan desde Bs. 8.900 (Dulce Tentación) y sabores individuales desde Bs. 4.600.`,
+        reply: `Nuestros productos comienzan desde Bs. 12 (Dulce Tentación) y sabores individuales desde Bs. 11.`,
         suggestions: ['Ver sabores individuales', 'Ver combos'],
         actions: [
-          { type: 'NAVIGATE', label: 'Ver sabores desde Bs. 4.600', path: '/nuestros-sabores' },
+          { type: 'NAVIGATE', label: 'Ver sabores desde Bs. 11', path: '/nuestros-sabores' },
         ],
       };
     }
@@ -133,7 +133,7 @@ export class AssistantService {
     if (/(combo|grupo|amigos|familia|reunion|reunión|compartir|box|caja)/.test(msg)) {
       const combos = products.filter((p) => p.category === 'COMBO' && p.stock > 0);
       return {
-        reply: `Para compartir te recomiendo el Combo Familiar (Bs. 32.000, 8 porciones + 2 bebidas) o el Box Pingüi (Bs. 24.000, 6 bocadillos mixtos + 2 salsas). ¡Con ambos obtienes envío gratis o casi inmediato!`,
+        reply: `Para compartir te recomiendo el Combo Familiar (Bs. 78, 8 porciones + 2 bebidas) o el Box Pingüi (Bs. 65, 6 bocadillos mixtos + 2 salsas). ¡Con ambos obtienes envío gratis o casi inmediato!`,
         suggestions: ['¿Cuál es el más barato?', '¿Cuánto tarda el envío?'],
         actions: combos.slice(0, 2).map((p) => ({
           type: 'ADD_PRODUCT',
@@ -165,7 +165,7 @@ export class AssistantService {
     const featured = products.filter((p) => p.featured && p.stock > 0).slice(0, 2);
     return {
       reply:
-        '¡Hola! Soy Chef Pingüi IA 🐧. Puedo recomendarte bocadillos según tu antojo (dulce, salado o combos para compartir), buscar opciones por presupuesto (ej. "25000"), mostrarte cupones o rastrear una orden (ej. "PNG-2026-0001").',
+        '¡Hola! Soy Chef Pingüi IA 🐧. Puedo recomendarte bocadillos según tu antojo (dulce, salado o combos para compartir), buscar opciones por presupuesto (ej. "50"), mostrarte cupones o rastrear una orden (ej. "PNG-2026-0001").',
       suggestions: [
         'Recomiéndame un combo para compartir',
         'Quiero algo dulce',
