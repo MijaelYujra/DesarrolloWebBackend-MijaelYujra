@@ -25,7 +25,7 @@ export class CreateProductDto {
   badge?: string;
 
   @IsInt()
-  @Min(1000)
+  @Min(0)
   price!: number;
 
   @IsString()
@@ -79,7 +79,7 @@ export class UpdateProductDto {
 
   @IsOptional()
   @IsInt()
-  @Min(1000)
+  @Min(0)
   price?: number;
 
   @IsOptional()

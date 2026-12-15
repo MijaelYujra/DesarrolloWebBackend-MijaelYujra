@@ -286,6 +286,31 @@ describe('Pingüi Comidas API (Integration)', () => {
     expect(couponRes.body.discountAmount).toBe(8);
   });
 
+  it('allows admins to create and update products below Bs 1000', async () => {
+    const createRes = await request(app.getHttpServer())
+      .post('/api/catalog/products')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        name: 'Producto económico',
+        category: 'SALADO',
+        tag: 'SALADO',
+        price: 25,
+        description: 'Producto de prueba con precio menor a mil',
+        stock: 5,
+      })
+      .expect(201);
+
+    expect(createRes.body.price).toBe(25);
+
+    const updateRes = await request(app.getHttpServer())
+      .patch(`/api/catalog/products/${createRes.body.id}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ price: 10 })
+      .expect(200);
+
+    expect(updateRes.body.price).toBe(10);
+  });
+
   it('creates orders, tracks, cancels, returns analytics & PDF reports, and responds from assistant', async () => {
     const prodBefore = await request(app.getHttpServer())
       .get('/api/catalog/products/1')

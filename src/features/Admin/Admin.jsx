@@ -587,8 +587,7 @@ function Admin() {
                   <span>Precio (Bs.)</span>
                   <input
                     type="number"
-                    min={1000}
-                    step={100}
+                    min={0}
                     required
                     value={newProduct.price}
                     onChange={(e) =>
